@@ -1,3 +1,5 @@
 pandas
 chardet
 openpyxl
+google-generativeai
+python-dotenv
