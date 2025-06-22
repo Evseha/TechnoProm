@@ -101,11 +101,15 @@ def parse_price_list(file_path):
             print(f"DEBUG: Пропущена строка {line_num} из-за недостаточного количества частей ({len(parts)} < 7): '{stripped_line}'") # Отладочное сообщение
     return products
 
-# --- 3. Функция для извлечения сущностей с помощью Gemini LLM ---
-def extract_entities_with_gemini(product_name, model, max_retries=5, initial_delay=5):
+# --- 3. Функция для извлечения сущностей с помощью Gemini LLM (пакетная обработка) ---
+def extract_entities_with_gemini_batch(product_names, model, max_retries=5, initial_delay=5):
+    # Создаем один общий запрос для всех названий продуктов
     prompt = """
-Извлеките следующие сущности из названия продукта и представьте их в формате JSON. Если сущность не найдена, используйте значение null.
-Название продукта: "{product_name}"
+Извлеките следующие сущности из каждого названия продукта в списке и представьте их в формате JSON. Если сущность не найдена, используйте значение null.
+Ваш ответ должен быть JSON-массивом, где каждый элемент массива - это JSON-объект, содержащий извлеченные сущности для соответствующего названия продукта из входного списка.
+
+Список названий продуктов:
+{product_names_json}
 
 Сущности для извлечения:
 - Размеры: Размеры продукта, если применимо (например, "50х50х3000", "М8х12"). Укажите размеры как строку.
@@ -115,45 +119,54 @@ def extract_entities_with_gemini(product_name, model, max_retries=5, initial_del
 - Радиус (mm): Радиус в мм, если применимо.
 - Угол поворота: Градус поворота (например, "90 град.").
 
-Пример JSON ответа:
-{{
-    "Размеры": "100х50х3000",
-    "Толщина (mm)": 0.55,
-    "Материал": "Сендзимир цинк",
-    "Перфорация": да,
-    "Радиус (mm)": null,
-    "Угол поворота": null
-}}
-""".format(product_name=product_name)
+Пример JSON ответа (для двух продуктов):
+[
+    {{
+        "Размеры": "100х50х3000",
+        "Толщина (mm)": 0.55,
+        "Материал": "Сендзимир цинк",
+        "Перфорация": "да",
+        "Радиус (mm)": null,
+        "Угол поворота": null
+    }},
+    {{
+        "Размеры": "М8х12",
+        "Толщина (mm)": null,
+        "Материал": "сталь",
+        "Перфорация": "нет",
+        "Радиус (mm)": null,
+        "Угол поворота": null
+    }}
+]
+""".format(product_names_json=json.dumps(product_names, ensure_ascii=False))
     
     for attempt in range(max_retries):
         try:
             response = model.generate_content(prompt)
-            json_match = re.search(r'```json\s*(\{.*?\})\s*```', response.text, re.DOTALL)
+            json_match = re.search(r'```json\s*(\[.*?\])\s*```', response.text, re.DOTALL)
             if json_match:
                 json_str = json_match.group(1)
                 return json.loads(json_str)
             else:
-                # Если Gemini иногда не возвращает в блоке кода, попробуем напрямую
                 try:
                     return json.loads(response.text)
                 except json.JSONDecodeError:
                     print(f"DEBUG: Ответ модели не содержит валидного JSON: {response.text}")
-                    raise # Перевыбросить, чтобы обработчик ошибок поймал
-        except exceptions.ResourceExhausted as e: # ИСПРАВЛЕНО: Удалено exceptions.RateLimitExceeded
+                    raise
+        except exceptions.ResourceExhausted as e:
             delay = initial_delay * (2 ** attempt)
-            print(f"Превышен лимит квоты для продукта '{product_name}'. Попытка {attempt + 1}/{max_retries}. Ожидание {delay:.2f} секунд... (Ошибка: {e})")
+            print(f"Превышен лимит квоты для батча. Попытка {attempt + 1}/{max_retries}. Ожидание {delay:.2f} секунд... (Ошибка: {e})")
             time.sleep(delay)
         except json.JSONDecodeError as e:
-            print(f"Ошибка декодирования JSON для продукта '{product_name}': {e}")
+            print(f"Ошибка декодирования JSON для батча: {e}")
             print(f"Ответ модели: {response.text}")
-            return {}
+            return [{}] * len(product_names) # Возвращаем список пустых словарей, чтобы сохранить длину
         except Exception as e:
-            print(f"Непредвиденная ошибка при извлечении сущностей для продукта '{product_name}': {e}")
-            return {}
-    
-    print(f"Не удалось получить ответ для продукта '{product_name}' после {max_retries} попыток из-за ошибок квоты/лимита.")
-    return {}
+            print(f"Непредвиденная ошибка при извлечении сущностей для батча: {e}")
+            return [{}] * len(product_names) # Возвращаем список пустых словарей
+
+    print(f"Не удалось получить ответ для батча после {max_retries} попыток из-за ошибок квоты/лимита.")
+    return [{}] * len(product_names) # Возвращаем список пустых словарей в случае полной неудачи
 
 # --- 4. Функция для сохранения результатов в JSON файл ---
 def save_results(data, filename):
@@ -169,7 +182,8 @@ if __name__ == "__main__":
     DATA_FILE = 'Price_to_json.txt'
     OUTPUT_JSON_FILE = 'products_with_extracted_entities.json'
     THROTTLE_DELAY = 6.0 # Задержка до 6.0 секунд (10 запросов/мин)
-    SAVE_INTERVAL = 10 # Сохранять результаты после каждых 10 успешных извлечений
+    BATCH_SIZE = 200 # Количество товаров для обработки за один API-запрос
+    SAVE_INTERVAL = 1 # Сохранять результаты после каждого батча
 
     model = genai.GenerativeModel('gemini-2.5-flash')
 
@@ -194,52 +208,55 @@ if __name__ == "__main__":
     # Определяем, с какой позиции начать обработку
     start_index = len(processed_products)
     
-    # Дополнительные проверки для возобновления, если processed_products не пуст
     if start_index > 0:
         if start_index <= len(products_data):
-            # Проверяем, соответствует ли последняя обработанная позиция текущим данным
-            # Это может помочь избежать перезаписи, если исходный файл был изменен
-            last_processed_item_id = processed_products[-1].get("код")
-            current_data_item_id = products_data[start_index - 1].get("код")
+            last_processed_item_id = processed_products[-1].get("Код")
+            current_data_item_id = products_data[start_index - 1].get("Код")
             if last_processed_item_id and current_data_item_id and last_processed_item_id != current_data_item_id:
                 print(f"ВНИМАНИЕ: Последняя обработанная позиция (код: {last_processed_item_id}) в JSON-файле не соответствует позиции в исходных данных (код: {current_data_item_id}).")
                 print("Рекомендуется проверить файлы или начать обработку с нуля, удалив products_with_extracted_entities.json.")
-                # Можно принять решение: либо сбросить processed_products = [], либо продолжить с предупреждением
         elif start_index > len(products_data):
             print("ВНИМАНИЕ: Количество ранее обработанных позиций больше, чем общее количество в исходном файле.")
             print("Возможно, исходный файл был изменен или урезан. Начнем обработку с нуля.")
             processed_products = []
             start_index = 0
 
-    for i, product in enumerate(products_data):
-        if i < start_index: # Пропускаем уже обработанные позиции
-            continue
+    for i in range(start_index, len(products_data), BATCH_SIZE):
+        batch_products = products_data[i:i + BATCH_SIZE]
+        batch_product_names = [product.get("Наименование", "") for product in batch_products]
 
-        product_name = product.get("Наименование", "")
-        # Если название продукта пустое или состоит только из пробелов, пропускаем его
-        if not product_name.strip():
-            print(f"DEBUG: Пропущена строка {i+1} из-за пустого наименования: '{product_name}'")
-            processed_products.append(product) # Добавляем пустой продукт, чтобы сохранить порядок и прогресс
-            time.sleep(THROTTLE_DELAY) # Все равно ждем, чтобы не нарушать тайминг
-            continue
-
-        print(f"Обработка продукта {i+1}/{len(products_data)}: '{product_name}'")
+        # Фильтруем пустые названия продуктов перед отправкой в LLM, но сохраняем их индексы
+        valid_batch_names = []
+        original_indices = []
+        for idx, name in enumerate(batch_product_names):
+            if name.strip():
+                valid_batch_names.append(name)
+                original_indices.append(idx)
+            else:
+                print(f"DEBUG: Пропущена позиция в батче из-за пустого наименования: '{name}' (индекс в батче: {idx})")
         
-        extracted_entities = extract_entities_with_gemini(product_name, model)
-        
-        # Merge extracted entities into the product dictionary
-        product.update(extracted_entities)
-        processed_products.append(product)
+        extracted_entities_batch = [{}] * len(batch_product_names) # Инициализируем список для всех продуктов в батче
 
-        # Сохраняем результаты каждые SAVE_INTERVAL извлечений
-        # или если это последняя позиция
-        if (i + 1) % SAVE_INTERVAL == 0 or (i + 1) == len(products_data):
-            save_results(processed_products, OUTPUT_JSON_FILE)
+        if valid_batch_names:
+            print(f"Обработка батча с {len(valid_batch_names)} продуктами (с {i+1} по {min(i + BATCH_SIZE, len(products_data))})")
+            
+            # Получаем извлеченные сущности только для валидных названий
+            extracted_valid_entities = extract_entities_with_gemini_batch(valid_batch_names, model)
+            
+            # Распределяем полученные сущности обратно в extracted_entities_batch по оригинальным индексам
+            for j, original_idx in enumerate(original_indices):
+                if j < len(extracted_valid_entities):
+                    extracted_entities_batch[original_idx] = extracted_valid_entities[j]
+
+        # Объединяем извлеченные сущности с исходными данными продукта
+        for j, product in enumerate(batch_products):
+            product.update(extracted_entities_batch[j])
+            processed_products.append(product)
+
+        # Сохраняем результаты после каждого обработанного батча
+        save_results(processed_products, OUTPUT_JSON_FILE)
 
         # Добавляем задержку после каждого запроса к API
         time.sleep(THROTTLE_DELAY)
-
-    # Конечное сохранение уже включено в цикл, но для надежности можно оставить
-    save_results(processed_products, OUTPUT_JSON_FILE) 
 
     print("Задача завершена. Создан файл 'products_with_extracted_entities.json'.")
