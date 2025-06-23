@@ -56,6 +56,7 @@ model = genai.GenerativeModel('gemini-2.5-flash')
 chat = model.start_chat(history=initial_chat_history)
 
 print("\nПривет! Я Gemini. Введите 'выход' или 'exit' для завершения диалога.")
+print()
 
 # --- 4. Основной цикл диалога ---
 while True:
@@ -68,8 +69,9 @@ while True:
 
     try:
         response = chat.send_message(user_input)
+        print()
         print("Gemini:", response.text)
-        print('------------------------------------------------------------------------------------------------------------------------------')
+        print('---------------------------------------------------------------------------------------------------------------------------')
         print()
 
         # print("\n--- История диалога (для отладки) ---")
