@@ -21,7 +21,7 @@ except Exception as e:
 # Необходимость в отдельном "client" отпала.
 
 # --- 2. Подготовка инструкций и данных из файлов ---
-INSTRUCTIONS_FILE = 'instructions.txt'
+INSTRUCTIONS_FILE = 'instructions_chat.txt'
 DATA_FILE = 'data.txt'
 initial_chat_history = []
 
