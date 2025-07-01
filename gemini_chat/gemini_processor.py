@@ -106,7 +106,10 @@ class GeminiTextProcessor:
 
         # print(f"\nОтправка текста из '{input_filepath}' на анализ модели...")
         try:
-            response = await chat.send_message_async(input_text, generation_config=self.generation_config) 
+            #response = await chat.send_message_async(input_text, generation_config=self.generation_config) 
+            prompt_with_command = ("Проанализируй следующие данные и верни результат строго в формате JSON, как указано в инструкции. " "Не пиши никаких вводных слов, пояснений или заключений. Только JSON.\n\n"
+    f"{input_text}")
+            response = await chat.send_message_async(prompt_with_command, generation_config=self.generation_config)
             model_output = response.text
             # print(f"Ответ модели получен. Запись в файл '{output_filepath}'.")
 
