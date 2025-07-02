@@ -2,7 +2,7 @@ import pandas as pd
 import json
 import os
 from openpyxl.utils import get_column_letter
-from openpyxl.styles import Alignment, Font
+from openpyxl.styles import Alignment, Font, Border, Side
 
 def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_path='output_formatted_table.xlsx'):
     """
@@ -11,6 +11,11 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
     Автоматически масштабирует ширину колонок по содержимому, включает перенос текста,
     удаляет префикс "Технические характеристики." из названий колонок
     и добавляет объединенный заголовок "Технические характеристики" над соответствующими колонками.
+    Дополнительно:
+    1. Расчерчивает таблицу (добавляет границы ко всем ячейкам с данными и заголовками DataFrame).
+    2. Центрирует текст по горизонтали во всех столбцах, начиная с четвертого.
+    3. Устанавливает одинаковую высоту для всех строк таблицы с данными и заголовками DataFrame.
+    4. Исправлена проблема с форматированием последней строки.
 
     Args:
         filepath (str): Путь к файлу JSON для загрузки.
@@ -44,7 +49,10 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
             
             # Определяем 1-based номера колонок Excel для объединения
             excel_start_col_for_tech_specs = first_tech_spec_col_idx_0_based + 1
-            excel_end_col_for_tech_specs = df.shape[1] # Общее количество колонок в DataFrame
+            # Здесь по-прежнему предполагается, что все колонки до конца таблицы
+            # являются "Техническими характеристиками" для цели объединенного заголовка.
+            # Если это не так, excel_end_col_for_tech_specs нужно будет вычислить иначе.
+            excel_end_col_for_tech_specs = df.shape[1] 
 
             # Создаем словарь для переименования: старое_имя -> новое_имя
             rename_mapping = {col: col.replace(tech_specs_prefix, "") for col in tech_specs_cols_original}
@@ -82,11 +90,10 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
                 merged_cell.font = Font(bold=True)
             
             # --- Автоматическое масштабирование ширины колонок ---
-            # Теперь итерируемся по колонкам DataFrame (с уже переименованными названиями).
             for idx, col in enumerate(df.columns):
                 column_letter = get_column_letter(idx + 1) # Преобразуем 0-based индекс в 1-based букву Excel
 
-                max_length = len(str(col)) # Длина заголовка из DataFrame (уже переименованного)
+                max_length = len(str(col)) # Длина заголовка из DataFrame
                 
                 # Длина содержимого ячеек
                 for cell_value in df[col].astype(str):
@@ -97,18 +104,38 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
                     adjusted_width = 100
                 worksheet.column_dimensions[column_letter].width = adjusted_width
 
-            # --- Перенос текста внутри ячеек ---
-            # Применяем стиль переноса текста ко всем ячейкам с данными (и заголовкам DataFrame).
-            # Данные DataFrame и его заголовки теперь начинаются со строки 2.
-            for row in worksheet.iter_rows(min_row=2, max_row=df.shape[0] + 1, # df.shape[0]+1 для учета заголовков
-                                            min_col=1, max_col=df.shape[1]):
-                for cell in row:
-                    cell.alignment = Alignment(wrapText=True, vertical='top') 
+            # --- Установка одинаковой высоты для всех строк с данными и заголовками ---
+            fixed_row_height = 40 
+
+            # Правильный диапазон: от строки 2 (заголовки DataFrame) до последней строки данных (строка 2 + df.shape[0])
+            # Чтобы включить последнюю строку, верхний предел range должен быть на 1 больше
+            for row_num in range(2, df.shape[0] + 3): # ИСПРАВЛЕНО: +3 вместо +2
+                worksheet.row_dimensions[row_num].height = fixed_row_height
+
+            # --- Применение форматирования к ячейкам (границы, перенос текста, выравнивание) ---
+            thin_border = Border(left=Side(style='thin'), 
+                                 right=Side(style='thin'), 
+                                 top=Side(style='thin'), 
+                                 bottom=Side(style='thin'))
+
+            # Правильный диапазон: от строки 2 (заголовки DataFrame) до последней строки данных (строка 2 + df.shape[0])
+            # Чтобы включить последнюю строку, верхний предел range должен быть на 1 больше
+            for row_num in range(2, df.shape[0] + 3): # ИСПРАВЛЕНО: +3 вместо +2
+                for col_num in range(1, df.shape[1] + 1):
+                    cell = worksheet.cell(row=row_num, column=col_num)
+                    
+                    cell.border = thin_border
+
+                    cell_alignment = Alignment(wrapText=True, vertical='top')
+                    
+                    if col_num >= 4:
+                        cell_alignment.horizontal = 'center'
+                    else:
+                        cell_alignment.horizontal = 'left'
+
+                    cell.alignment = cell_alignment
 
         print(f"Таблица успешно экспортирована в '{output_excel_path}'.")
-        print("Колонки автоматически масштабированы, текст внутри ячеек будет переноситься,")
-        print("удален префикс 'Технические характеристики.' из названий колонок,")
-        print("и добавлен объединенный заголовок 'Технические характеристики' над соответствующими колонками.")
 
     except json.JSONDecodeError as e:
         print(f"Ошибка: Файл '{filepath}' содержит некорректный JSON. Детали: {e}")
