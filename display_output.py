@@ -57,7 +57,7 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
             # Создаем словарь для переименования: старое_имя -> новое_имя
             rename_mapping = {col: col.replace(tech_specs_prefix, "") for col in tech_specs_cols_original}
             df = df.rename(columns=rename_mapping)
-            print(f"Колонки '{tech_specs_prefix}*' успешно переименованы.")
+            #print(f"Колонки '{tech_specs_prefix}*' успешно переименованы.")
         else:
             excel_start_col_for_tech_specs = None # Нет колонок для объединения
             print(f"Предупреждение: Колонки с префиксом '{tech_specs_prefix}' не найдены.")
