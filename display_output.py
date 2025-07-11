@@ -8,14 +8,11 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
     """
     Загружает JSON-данные из указанного файла, преобразует их в таблицу Pandas
     и экспортирует в Excel файл.
-    Автоматически масштабирует ширину колонок по содержимому, включает перенос текста,
-    удаляет префикс "Технические характеристики." из названий колонок
-    и добавляет объединенный заголовок "Технические характеристики" над соответствующими колонками.
+    Автоматически масштабирует ширину колонок по содержимому, включает перенос текста
     Дополнительно:
     1. Расчерчивает таблицу (добавляет границы ко всем ячейкам с данными и заголовками DataFrame).
     2. Центрирует текст по горизонтали во всех столбцах, начиная с четвертого.
     3. Устанавливает одинаковую высоту для всех строк таблицы с данными и заголовками DataFrame.
-    4. Исправлена проблема с форматированием последней строки.
 
     Args:
         filepath (str): Путь к файлу JSON для загрузки.
@@ -37,58 +34,15 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
         # Преобразуем JSON в плоскую таблицу Pandas, разворачивая вложенные структуры
         df = pd.json_normalize(data)
 
-        # --- Определение и переименование колонок "Технические характеристики" ---
-        tech_specs_prefix = "Технические характеристики."
-        # Находим все колонки, которые начинаются с префикса "Технические характеристики."
-        tech_specs_cols_original = [col for col in df.columns if col.startswith(tech_specs_prefix)]
-        
-        # Если такие колонки найдены, определяем их диапазон и переименовываем
-        if tech_specs_cols_original:
-            # Получаем 0-based индекс первой колонки "Технические характеристики."
-            first_tech_spec_col_idx_0_based = df.columns.get_loc(tech_specs_cols_original[0])
-            
-            # Определяем 1-based номера колонок Excel для объединения
-            excel_start_col_for_tech_specs = first_tech_spec_col_idx_0_based + 1
-            # Здесь по-прежнему предполагается, что все колонки до конца таблицы
-            # являются "Техническими характеристиками" для цели объединенного заголовка.
-            # Если это не так, excel_end_col_for_tech_specs нужно будет вычислить иначе.
-            excel_end_col_for_tech_specs = df.shape[1] 
-
-            # Создаем словарь для переименования: старое_имя -> новое_имя
-            rename_mapping = {col: col.replace(tech_specs_prefix, "") for col in tech_specs_cols_original}
-            df = df.rename(columns=rename_mapping)
-            #print(f"Колонки '{tech_specs_prefix}*' успешно переименованы.")
-        else:
-            excel_start_col_for_tech_specs = None # Нет колонок для объединения
-            print(f"Предупреждение: Колонки с префиксом '{tech_specs_prefix}' не найдены.")
-
-
         # Создаем ExcelWriter с использованием движка openpyxl
         with pd.ExcelWriter(output_excel_path, engine='openpyxl') as writer:
             # Записываем DataFrame в лист Excel.
-            # Начинаем запись со строки 2 (startrow=1), чтобы оставить место для нового заголовка в строке 1
-            df.to_excel(writer, sheet_name='Данные Продукции', index=False, startrow=1)
+            # Начинаем запись со строки 1 (startrow=0), так как объединенный заголовок удален.
+            df.to_excel(writer, sheet_name='Данные Продукции', index=False, startrow=0)
 
             # Получаем активный лист Excel из объекта writer
             worksheet = writer.sheets['Данные Продукции']
 
-            # --- Добавление и объединение заголовка "Технические характеристики" ---
-            if excel_start_col_for_tech_specs is not None:
-                start_col_letter = get_column_letter(excel_start_col_for_tech_specs)
-                end_col_letter = get_column_letter(excel_end_col_for_tech_specs)
-                
-                # Объединяем ячейки в первой строке
-                merge_range = f'{start_col_letter}1:{end_col_letter}1'
-                worksheet.merge_cells(merge_range)
-                
-                # Записываем текст в объединенную ячейку (по адресу первой ячейки диапазона)
-                merged_cell = worksheet.cell(row=1, column=excel_start_col_for_tech_specs)
-                merged_cell.value = "Технические характеристики"
-                
-                # Применяем форматирование к объединенной ячейке
-                merged_cell.alignment = Alignment(horizontal='center', vertical='center')
-                merged_cell.font = Font(bold=True)
-            
             # --- Автоматическое масштабирование ширины колонок ---
             for idx, col in enumerate(df.columns):
                 column_letter = get_column_letter(idx + 1) # Преобразуем 0-based индекс в 1-based букву Excel
@@ -107,9 +61,8 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
             # --- Установка одинаковой высоты для всех строк с данными и заголовками ---
             fixed_row_height = 40 
 
-            # Правильный диапазон: от строки 2 (заголовки DataFrame) до последней строки данных (строка 2 + df.shape[0])
-            # Чтобы включить последнюю строку, верхний предел range должен быть на 1 больше
-            for row_num in range(2, df.shape[0] + 3): # ИСПРАВЛЕНО: +3 вместо +2
+            # Правильный диапазон: от строки 1 (заголовки DataFrame) до последней строки данных (строка 1 + df.shape[0])
+            for row_num in range(1, df.shape[0] + 2): # Изменено: от 1 до df.shape[0] + 2
                 worksheet.row_dimensions[row_num].height = fixed_row_height
 
             # --- Применение форматирования к ячейкам (границы, перенос текста, выравнивание) ---
@@ -118,9 +71,8 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
                                  top=Side(style='thin'), 
                                  bottom=Side(style='thin'))
 
-            # Правильный диапазон: от строки 2 (заголовки DataFrame) до последней строки данных (строка 2 + df.shape[0])
-            # Чтобы включить последнюю строку, верхний предел range должен быть на 1 больше
-            for row_num in range(2, df.shape[0] + 3): # ИСПРАВЛЕНО: +3 вместо +2
+            # Правильный диапазон: от строки 1 (заголовки DataFrame) до последней строки данных (строка 1 + df.shape[0])
+            for row_num in range(1, df.shape[0] + 2): # Изменено: от 1 до df.shape[0] + 2
                 for col_num in range(1, df.shape[1] + 1):
                     cell = worksheet.cell(row=row_num, column=col_num)
                     
@@ -128,6 +80,7 @@ def export_json_to_excel_with_formatting(filepath='output.txt', output_excel_pat
 
                     cell_alignment = Alignment(wrapText=True, vertical='top')
                     
+                    # Логика центрирования для колонок начиная с четвертой остается
                     if col_num >= 4:
                         cell_alignment.horizontal = 'center'
                     else:
