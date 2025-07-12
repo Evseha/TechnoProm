@@ -29,6 +29,7 @@ class GeminiTextProcessor:
         self.model = genai.GenerativeModel(self.model_name) 
         
         # Добавляем атрибут для хранения имени загруженного файла (если есть)
+        # Этот атрибут будет использоваться и сбрасываться для каждой обработки файла в process_text_from_file
         self._uploaded_data_file_name = None 
 
     def _configure_api(self):
@@ -45,7 +46,11 @@ class GeminiTextProcessor:
             exit()
 
     async def _prepare_initial_history(self):
-        """Подготавливает начальную историю чата с инструкциями и данными."""
+        """Подготавливает начальную историю чата с инструкциями и данными.
+           ВАЖНО: Этот метод вызывается для каждой обработки, что означает, 
+           что data_file будет загружаться в File API при каждом вызове process_text_from_file.
+           Механизм очистки в finally блоке process_text_from_file удалит его после использования.
+        """
         initial_chat_history = []
 
         # Обработка файла инструкций
@@ -53,19 +58,13 @@ class GeminiTextProcessor:
             with open(self.instructions_file, 'r', encoding='utf-8') as f:
                 instructions_content = f.read().strip()
             if instructions_content:
-                # print(f"Загружены инструкции из файла '{self.instructions_file}'. Модель будет учитывать их.") # Убрано, чтобы не загромождать вывод
                 initial_chat_history.append({"role": "user", "parts": [instructions_content]})
                 initial_chat_history.append({"role": "model", "parts": ["Ok, Я понял все инструкции."]})
-            # else: # Убрано, чтобы не загромождать вывод
-                # print(f"Файл '{self.instructions_file}' существует, но пуст. Модель будет работать без специальных инструкций.")
-        # else: # Убрано, чтобы не загромождать вывод
-            # print(f"Файл '{self.instructions_file}' не найден. Модель будет работать без дополнительных данных.")
 
         # Обработка файла данных с использованием File API
         if os.path.exists(self.data_file):
             try:
-                # print(f"Попытка загрузить файл '{self.data_file}' через File API...") # Убрано, чтобы не загромождать вывод
-                # !!! Используем asyncio.to_thread для выполнения блокирующего вызова genai.upload_file в отдельном потоке !!!
+                # Используем asyncio.to_thread для выполнения блокирующего вызова genai.upload_file в отдельном потоке
                 uploaded_file = await asyncio.to_thread(genai.upload_file, self.data_file) 
                 self._uploaded_data_file_name = uploaded_file.name 
                 print(f"Файл '{self.data_file}' успешно загружен в File API с именем: {self._uploaded_data_file_name}")
@@ -75,10 +74,6 @@ class GeminiTextProcessor:
                 print(f"Ошибка при загрузке файла '{self.data_file}' через File API: {e}")
                 print("Модель будет работать без дополнительных данных из этого файла.")
                 self._uploaded_data_file_name = None # Убедимся, что имя файла сброшено, если загрузка не удалась
-        # else: # Убрано, чтобы не загромождать вывод
-            # print(f"Файл '{self.data_file}' не найден. Модель будет работать без дополнительных данных.")
-            # self._uploaded_data_file_name = None # Убедимся, что имя файла сброшено, если файл не найден
-
         return initial_chat_history
 
     async def process_text_from_file(self, input_filepath):
@@ -91,26 +86,30 @@ class GeminiTextProcessor:
             str: JSON-строка, содержащая ответ модели, без внешних `[` и `]`,
                  и без маркдаун-ограничителей.
         """
+        # Сброс имени загруженного файла перед новой попыткой обработки,
+        # чтобы гарантировать, что delete_file не будет вызван для предыдущего файла,
+        # если текущая загрузка завершится ошибкой.
+        self._uploaded_data_file_name = None 
+
         if not os.path.exists(input_filepath):
             print(f"Ошибка: Входной файл '{input_filepath}' не найден.")
-            return "" # Возвращаем пустую строку вместо None
+            return ""
 
         with open(input_filepath, 'r', encoding='utf-8') as f:
             input_text = f.read().strip()
 
         if not input_text:
-            # print(f"Входной файл '{input_filepath}' пуст. Нет текста для обработки.") # Убрано, чтобы не загромождать вывод
-            return "" # Возвращаем пустую строку
+            return ""
 
+        # _prepare_initial_history также загружает data_file в File API,
+        # если он существует, и устанавливает self._uploaded_data_file_name.
         initial_history = await self._prepare_initial_history()
         
         chat = self.model.start_chat(history=initial_history) 
 
-        # print(f"\nОтправка текста из '{input_filepath}' на анализ модели...") # Убрано, чтобы не загромождать вывод
         try:
-            # Формируем промпт, явно требуя JSON формат
             prompt_with_command = ("Проанализируй следующие данные и верни результат строго в формате JSON, как указано в инструкции. "
-                                   "Не пиши никаких вводных слов, пояснений или заключений. Только JSON. Даные тебе будут подаваться в виде: код	артикул	Наименование	ед.изм.	Кол-во в уп.	Цена за ед. с НДС, руб.	Цена за ед. без НДС, руб.\n\n"
+                                   "Не пиши никаких вводных слов, пояснений или заключений. Только JSON. Даные тебе будут подаваться в виде: код\tартикул\tНаименование\tед.изм.\tКол-во в уп.\tЦена за ед. с НДС, руб.\tЦена за ед. без НДС, руб.\n\n"
                                    f"{input_text}")
             
             response = await chat.send_message_async(prompt_with_command, generation_config=self.generation_config)
@@ -118,18 +117,14 @@ class GeminiTextProcessor:
             
             # Удаление маркдаун-ограничителей
             if model_output.startswith("```json"):
-                model_output = model_output[len("```json"):].lstrip() # Удаляем '```json' и любой ведущий пробел/перевод строки
+                model_output = model_output[len("```json"):].lstrip() 
             if model_output.endswith("```"):
-                model_output = model_output[:-len("```")].rstrip()   # Удаляем '```' и любой конечный пробел/перевод строки
+                model_output = model_output[:-len("```")].rstrip()   
 
             # Удаление внешних [] и возврат содержимого
-            # Предполагаем, что модель возвращает JSON-массив
             if model_output.startswith("[") and model_output.endswith("]"):
-                # Возвращаем содержимое массива без внешних скобок
-                return model_output[1:-1].strip() # strip() для удаления возможных пробелов/переводов строк по краям
+                return model_output[1:-1].strip()
             else:
-                # Если модель не вернула JSON-массив (что не ожидается), возвращаем как есть.
-                # Это может привести к невалидному JSON в output.txt, если модель не следует инструкциям.
                 print(f"Предупреждение: Ответ модели для '{input_filepath}' не был JSON-массивом, как ожидалось. Возвращаем как есть.")
                 return model_output.strip()
 
@@ -139,15 +134,11 @@ class GeminiTextProcessor:
 
         finally:
             # Блок для очистки: удаляем загруженный файл data.txt из File API
+            # Удаляем только если self._uploaded_data_file_name был установлен (т.е., файл был успешно загружен)
             if self._uploaded_data_file_name:
-                # print(f"Попытка удалить файл '{self.data_file}' ({self._uploaded_data_file_name}) из File API...") # Убрано, чтобы не загромождать вывод
                 try:
-                    # !!! Используем asyncio.to_thread для выполнения блокирующего вызова genai.delete_file в отдельном потоке !!!
                     await asyncio.to_thread(genai.delete_file, self._uploaded_data_file_name)
-                    # print(f"Файл '{self._uploaded_data_file_name}' успешно удален из File API.") # Убрано, чтобы не загромождать вывод
                 except Exception as e:
                     print(f"Ошибка при удалении файла '{self._uploaded_data_file_name}' из File API: {e}")
                 finally:
                     self._uploaded_data_file_name = None # Сбрасываем флаг после попытки удаления
-            # else: # Убрано, чтобы не загромождать вывод
-                # print("Файл данных не был загружен в File API, удаление не требуется.")
