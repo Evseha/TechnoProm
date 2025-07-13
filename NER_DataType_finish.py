@@ -103,4 +103,3 @@ product_types = {
     "Штанга": ["length", "height", "diameter", "material"],
     "Экран теплоизолирующий": ["length", "height", "width"]
 }
-
