@@ -1,4 +1,4 @@
-# main_extractor.py
+# main_extractor.py ГЛАВНЫЙ ОРКЕСТРАТОР РАБОТЫ МОДЕЛИ
 
 import asyncio
 import os
@@ -12,7 +12,7 @@ from json_validator import JsonValidator
 from price_data_reader import PriceDataReader
 from json_batch_writer import JsonBatchWriter
 from gemini_processor_batch import GeminiTextProcessor
-from excel_exporter import ExcelExporter # НОВОЕ: Импорт ExcelExporter
+from excel_exporter import ExcelExporter
 
 class PriceExtractorOrchestrator:
     def __init__(self):
@@ -32,7 +32,7 @@ class PriceExtractorOrchestrator:
         )
         self.json_validator = JsonValidator(self.config.EXPECTED_JSON_KEYS)
         self.json_writer = JsonBatchWriter(self.config.PROCESSING_OUTPUT_FILE)
-        self.excel_exporter = ExcelExporter() # НОВОЕ: Инициализация ExcelExporter
+        self.excel_exporter = ExcelExporter()
         
         # Статистика
         self.total_processed_batches = 0
@@ -65,7 +65,7 @@ class PriceExtractorOrchestrator:
             self.logger.info(f"Файл '{self.config.CHECKPOINT_FILE}' удален, так как обработка полностью завершена.")
             self.logger.info("Обработка завершена.")
             
-            # НОВОЕ: Если обработка завершена до запуска цикла, сразу экспортируем в Excel
+            # Если обработка завершена до запуска цикла, сразу экспортируем в Excel
             self.excel_exporter.export_dataframe_to_excel(
                 filepath=self.config.PROCESSING_OUTPUT_FILE,
                 output_excel_path=self.config.FINAL_EXCEL_OUTPUT_FILE
@@ -162,7 +162,7 @@ class PriceExtractorOrchestrator:
                 self.checkpoint_manager.clear_progress()
                 self.logger.info(f"Файл '{self.config.CHECKPOINT_FILE}' удален, так как обработка полностью завершена.")
                 
-                # НОВОЕ: Если обработка полностью завершена, экспортируем в Excel
+                # Если обработка полностью завершена, экспортируем в Excel
                 self.excel_exporter.export_dataframe_to_excel(
                     filepath=self.config.PROCESSING_OUTPUT_FILE,
                     output_excel_path=self.config.FINAL_EXCEL_OUTPUT_FILE

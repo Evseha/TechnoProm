@@ -7,7 +7,7 @@ project_root/
 ├── app_logger.py         # Класс для логирования
 ├── checkpoint_manager.py # Класс для управления контрольными точками
 ├── json_validator.py     # Класс для валидации JSON
-├── price_data_reader.py  # Класс для чтения и батчевания данных
+├── price_data_reader.py  # Класс для чтения и батчевания данных на пачки
 ├── json_batch_writer.py  # Класс для записи JSON в выходной файл
 ├── gemini_processor_batch.py # Класс для взаимодействия с Gemini API
 ├── excel_exporter.py	  # Класс формирования data frame (df) и экспорта таблицы в Excel

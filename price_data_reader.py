@@ -25,7 +25,7 @@ class PriceDataReader:
             return self.total_lines
         except UnicodeError as e:
             raise UnicodeError(f"Ошибка кодировки при чтении файла '{self.filepath}': {e}. "
-                               "Убедитесь, что указана правильная кодировка.")
+                               "Убедитесь, что указана правильная кодировка ('utf-16').")
         except Exception as e:
             raise IOError(f"Ошибка при чтении файла '{self.filepath}': {e}")
 

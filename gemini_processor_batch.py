@@ -13,7 +13,7 @@ class GeminiTextProcessor:
         api_key_env_var (str): Имя переменной окружения, содержащей API-ключ Gemini.
         instructions_file (str): Путь к файлу с инструкциями для модели.
         data_file (str): Путь к файлу с дополнительными данными для модели.
-        model_name (str): Имя модели Gemini для использования (например, 'gemini-2.5-flash', 'gemini-1.0-pro').
+        model_name (str): Имя модели Gemini для использования (например, 'gemini-2.5-flash').
         generation_config (dict, optional): Словарь с параметрами генерации для модели.
             Примеры ключей: 'temperature', 'top_p', 'top_k', 'max_output_tokens', 'stop_sequences'.
             По умолчанию None, что означает использование настроек по умолчанию для модели.
@@ -49,7 +49,7 @@ class GeminiTextProcessor:
 
     async def _prepare_initial_history(self):
         """Подготавливает начальную историю чата с инструкциями и данными.
-           ВАЖНО: Этот метод вызывается для каждой обработки, что означает, 
+           Этот метод вызывается для каждой обработки, что означает, 
            что data_file будет загружаться в File API при каждом вызове process_text_from_file.
            Механизм очистки в finally блоке process_text_from_file удалит его после использования.
         """
@@ -64,7 +64,6 @@ class GeminiTextProcessor:
                 initial_chat_history.append({"role": "model", "parts": ["Ok, Я понял все инструкции."]})
 
         # Обработка файла данных с использованием File API
-        # !!! Возвращена оригинальная логика: загрузка при каждом вызове _prepare_initial_history !!!
         if os.path.exists(self.data_file):
             try:
                 # Используем asyncio.to_thread для выполнения блокирующего вызова genai.upload_file в отдельном потоке
@@ -137,7 +136,7 @@ class GeminiTextProcessor:
         finally:
             # Блок для очистки: удаляем загруженный файл data.txt из File API
             # Удаляем только если self._uploaded_data_file_name был установлен (т.е., файл был успешно загружен)
-            # !!! Возвращена оригинальная логика: удаление файла после каждой обработки пачки !!!
+
             if self._uploaded_data_file_name:
                 try:
                     await asyncio.to_thread(genai.delete_file, self._uploaded_data_file_name)

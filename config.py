@@ -5,23 +5,23 @@ class AppConfig:
     Класс для хранения всех конфигурационных параметров приложения.
     """
     # Файлы
-    PRICE_SOURCE_FILE = 'Price.txt'
+    PRICE_SOURCE_FILE = 'Price.txt' # Файл для обработки (str = 'utf-16')
     PROCESSING_INPUT_FILE = 'input.txt' # Временный файл для текущей пачки
-    PROCESSING_OUTPUT_FILE = 'output.txt'
-    CHECKPOINT_FILE = 'progress.txt'
-    LOG_FILE = 'processing_log.txt'
-    INSTRUCTIONS_FILE = 'instructions.txt'
+    PROCESSING_OUTPUT_FILE = 'output.txt' # Выходной файл в json
+    CHECKPOINT_FILE = 'progress.txt' # Файл-прогресс для продолжения обработки при сбое
+    LOG_FILE = 'processing_log.txt' # Логирование процесса обработки
+    INSTRUCTIONS_FILE = 'instructions.txt' # Промпт для LLM
     DATA_FILE = 'data.txt' # Файл с дополнительными данными для Gemini File API
-    FINAL_EXCEL_OUTPUT_FILE = 'processed_data.xlsx' # НОВОЕ: Путь к финальному Excel файлу
+    FINAL_EXCEL_OUTPUT_FILE = 'processed_data.xlsx' # Финальный Excel файл
 
     # Параметры обработки пачек
-    BATCH_SIZE = 45 
-    MAX_BATCH_RETRIES = 3 
-    BATCH_RETRY_DELAY_SECONDS = 30 
+    BATCH_SIZE = 45 # Размер каждой пачки для обработки (кол-во товарных позиций за раз)
+    MAX_BATCH_RETRIES = 7 # Маскмимальное кол-во попыток обработки каждой пачки до корректной остановки
+    BATCH_RETRY_DELAY_SECONDS = 30 # Время ожидания между попытками
 
     # Параметры Gemini API
     GEMINI_API_KEY_ENV_VAR = 'GEMINI_API_KEY'
-    GEMINI_MODEL_NAME = 'gemini-2.5-flash' # Или 'gemini-1.5-flash', 'gemini-1.5-pro'
+    GEMINI_MODEL_NAME = 'gemini-2.5-flash' # Модель Ggemini
     GEMINI_GENERATION_CONFIG = {
         "temperature": 0.1,
         # Дополнительные параметры генерации можно добавить здесь
