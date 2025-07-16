@@ -64,7 +64,7 @@ class GeminiSimpleTextProcessor:
 
             model_output_raw = response.text
 
-            # Очистка ответа модели: удаляем ```json и внешние [] если присутствуют
+            # Очистка ответа модели: удаляем ```json и ```
             model_output = model_output_raw.strip()
             
             # Удаляем маркеры JSON, если модель ошибочно их вернула
@@ -73,9 +73,9 @@ class GeminiSimpleTextProcessor:
             if model_output.endswith("```"):
                 model_output = model_output[:-len("```")].rstrip()
 
-            # Удаляем внешние [] если модель ошибочно их вернула
-            if model_output.startswith("[") and model_output.endswith("]"):
-                model_output = model_output[1:-1].strip()
+            # ИСПРАВЛЕНИЕ: Удалена логика удаления внешних [] скобок.
+            # Теперь, если модель возвращает JSON-массив, он останется массивом.
+            # final_model.py будет отвечать за корректный парсинг.
 
             return model_output.strip()
 

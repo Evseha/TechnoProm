@@ -1,3 +1,0 @@
-{
-    "error": "Unexpected critical error in pipeline: 'DataProcessor' object has no attribute 'get_list_of_features'"
-}

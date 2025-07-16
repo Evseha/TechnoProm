@@ -39,31 +39,16 @@ class FinalModel:
         """
         self.logger.info("Начинаем формирование финального вывода с помощью Gemini (FinalModel).")
 
-        if not extracted_features:
-            self.logger.warning("Отсутствуют извлеченные характеристики для формирования финального вывода.")
-            extracted_features_str = "{}"
-        else:
-            extracted_features_str = json.dumps(extracted_features, ensure_ascii=False, indent=2)
+        extracted_features_str = json.dumps(extracted_features, ensure_ascii=False, indent=4)
+        filtered_df_str = filtered_DF.to_json(orient='records', indent=4, force_ascii=False)
 
-        if filtered_DF.empty:
-            self.logger.warning("Отсутствуют отфильтрованные данные (filtered_DF) для формирования финального вывода.")
-            filtered_df_str = "[]"
-        else:
-            # Преобразуем DataFrame в JSON-строку для передачи в промпт
-            # Убедимся, что DataFrame не пуст перед to_json
-            if not filtered_DF.empty:
-                filtered_df_str = filtered_DF.to_json(orient='records', indent=2, force_ascii=False)
-            else:
-                filtered_df_str = "[]"
-
-
-        # Создаем общий промпт для модели
         full_prompt = (
-            f"Используя следующие данные, сформируй итоговый вывод пайплайна:\n\n"
-            f"--- Извлеченные характеристики продукта (extracted_features):\n{extracted_features_str}\n\n"
-            f"--- Дополнительные отфильтрованные данные (filtered_DF):\n{filtered_df_str}\n\n"
+            f"Используя следующие данные:\n\n"
+            f"Извлеченные характеристики товара (extracted_features):\n{extracted_features_str}\n\n"
+            f"Отфильтрованные данные (filtered_DF):\n{filtered_df_str}\n\n"
             f"Сформируй конечный, агрегированный вывод, учитывая все предоставленные данные и инструкции из '{self.instructions_file}'. "
-            f"Ответ должен быть в формате JSON."
+            f"Ответ должен быть в формате JSON.\n"
+            f"ВАЖНО: Ответ должен быть ТОЛЬКО ОДНИМ валидным JSON-объектом или ОДНИМ валидным JSON-массивом, без лишнего текста до или после него." # Обновлено для модели
         )
 
         try:
@@ -72,9 +57,60 @@ class FinalModel:
 
             if final_output_raw:
                 try:
-                    final_output_json = json.loads(final_output_raw)
+                    # Попытка найти и распарсить первый валидный JSON-объект или массив в строке
+                    # Эта логика пытается найти начало первого JSON-объекта или массива и
+                    # соответствующий ему конец, игнорируя лишние символы до или после.
+                    
+                    clean_response = final_output_raw.strip()
+                    
+                    # Find the first '{' or '['
+                    json_start = -1
+                    for i, char in enumerate(clean_response):
+                        if char == '{' or char == '[':
+                            json_start = i
+                            break
+                    
+                    if json_start == -1:
+                        self.logger.error(f"Не удалось найти начало JSON-объекта или массива в ответе Gemini. Сырой ответ: {clean_response[:500]}...")
+                        return {"error": "No JSON start found in Gemini response", "raw_response": clean_response}
+
+                    # Find the corresponding '}' or ']'
+                    stack = []
+                    json_end = -1
+                    for i in range(json_start, len(clean_response)):
+                        char = clean_response[i]
+                        if char == '{':
+                            stack.append('{')
+                        elif char == '[':
+                            stack.append('[')
+                        elif char == '}':
+                            if stack and stack[-1] == '{':
+                                stack.pop()
+                            else: # Mismatched closing brace
+                                self.logger.warning(f"Несоответствующая закрывающая скобка '}}' найдена в ответе. Попытка восстановить JSON. Position: {i}")
+                                # Try to continue to find a full JSON block
+                                pass
+                        elif char == ']':
+                            if stack and stack[-1] == '[':
+                                stack.pop()
+                            else: # Mismatched closing bracket
+                                self.logger.warning(f"Несоответствующая закрывающая скобка ']' найдена в ответе. Попытка восстановить JSON. Position: {i}")
+                                # Try to continue to find a full JSON block
+                                pass
+                        
+                        if not stack: # Stack is empty, means a complete JSON block is found
+                            json_end = i
+                            break
+                    
+                    if json_end == -1:
+                        self.logger.error(f"Не удалось найти соответствующую закрывающую скобку для JSON-объекта/массива в ответе Gemini. Сырой ответ: {clean_response[:500]}...")
+                        return {"error": "Incomplete JSON object/array in Gemini response", "raw_response": clean_response}
+                    
+                    json_string = clean_response[json_start : json_end + 1]
+                    final_output_json = json.loads(json_string)
                     self.logger.info("Финальный вывод успешно сформирован и декодирован из JSON.")
                     return final_output_json
+
                 except json.JSONDecodeError as e:
                     self.logger.error(f"Ошибка декодирования JSON из ответа Gemini для финального вывода: {e}. Сырой ответ: {final_output_raw[:500]}...")
                     return {"error": "JSON decoding error in final output", "raw_response": final_output_raw}
@@ -84,4 +120,4 @@ class FinalModel:
 
         except Exception as e:
             self.logger.error(f"Ошибка при вызове Gemini для формирования финального вывода: {e}")
-            return {"error": f"Failed to generate final output: {e}"}
+            return {"error": f"API call error for final output: {e}"}
