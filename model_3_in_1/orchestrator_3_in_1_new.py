@@ -5,6 +5,7 @@ import os
 import json
 import sys
 import pandas as pd
+from typing import Union # Добавлено для типизации
 
 # Импорт необходимых классов
 from config import AppConfig
@@ -28,7 +29,6 @@ class Orchestrator:
         self.input_text_filepath = 'input.txt'
         self.full_dataset_json_filepath = 'output.json'
         self.filtered_df_filepath = 'filtered_DF.json'
-        self.final_output_json_filepath = 'final_output.json'
         self.extracted_features_filepath = 'extracted_features.json'
         self.result_output_filepath = 'result.txt'
 
@@ -81,29 +81,22 @@ class Orchestrator:
             self.logger.error(f"Ошибка при сохранении промежуточных характеристик в '{self.extracted_features_filepath}': {e}")
 
 
-    async def _save_final_output(self, data: dict):
-        """Сохраняет финальный вывод в final_output.json."""
-        try:
-            with open(self.final_output_json_filepath, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=4)
-            self.logger.info(f"Финальный вывод успешно сохранен в '{self.final_output_json_filepath}'.")
-        except Exception as e:
-            self.logger.error(f"Ошибка при сохранении финального вывода в '{self.final_output_json_filepath}': {e}")
-
-    async def _process_and_save_final_output(self):
+    async def _get_final_output_data(self, data: Union[dict, list]) -> Union[dict, list]:
         """
-        Читает final_output.json, извлекает 'артикул товара' и 'наименование товара'
+        Метод _save_final_output переименован в _get_final_output_data
+        и теперь просто возвращает данные, не сохраняя их на диск.
+        """
+        
+        return data
+
+    async def _process_and_save_final_output(self, final_data: Union[dict, list]):
+        """
+        Принимает финальный JSON-ответ от модели (в памяти),
+        извлекает 'артикул товара' и 'наименование товара'
         или сообщение об отсутствии совпадений, и сохраняет их в result.txt.
         """
-        self.logger.info(f"Начинаем постобработку final_output.json и сохранение в {self.result_output_filepath}.")
+        self.logger.info(f"Начинаем постобработку финальных данных и сохранение в {self.result_output_filepath}.")
         try:
-            if not os.path.exists(self.final_output_json_filepath):
-                self.logger.warning(f"Файл '{self.final_output_json_filepath}' не найден для постобработки.")
-                return
-
-            with open(self.final_output_json_filepath, 'r', encoding='utf-8') as f:
-                final_data = json.load(f)
-
             output_line = ""
 
             # Проверяем, является ли это объект с сообщением "Извините, но совпадений..."
@@ -112,8 +105,8 @@ class Orchestrator:
                     output_line = final_data["message"] + "\n"
                     self.logger.info(f"Обнаружено сообщение об отсутствии совпадений: '{output_line.strip()}'")
                 else:
-                    self.logger.warning(f"Неожиданное сообщение в final_output.json: '{final_data['message']}'.")
-                    output_line = "Ошибка: Неизвестное сообщение в файле final_output.json\n"
+                    self.logger.warning(f"Неожиданное сообщение в финальных данных: '{final_data['message']}'.")
+                    output_line = "Ошибка: Неизвестное сообщение в финальных данных\n"
             # Если это список с одним JSON-объектом
             elif isinstance(final_data, list) and len(final_data) > 0 and isinstance(final_data[0], dict):
                 item = final_data[0]
@@ -121,17 +114,13 @@ class Orchestrator:
                 product_name = item.get("наименование товара", "N/A")
                 output_line = f"{article} {product_name}\n"
             else:
-                self.logger.warning(f"Неожиданный формат данных в '{self.final_output_json_filepath}'.")
-                output_line = "Ошибка: Неизвестный формат данных в файле final_output.json\n"
+                self.logger.warning(f"Неожиданный формат финальных данных: {final_data}.")
+                output_line = "Ошибка: Неизвестный формат финальных данных\n"
 
             with open(self.result_output_filepath, 'w', encoding='utf-8') as f_out:
                 f_out.write(output_line)
             self.logger.info(f"Успешно сохранено '{output_line.strip()}' в '{self.result_output_filepath}'.")
 
-        except json.JSONDecodeError as e:
-            self.logger.error(f"Ошибка декодирования JSON при постобработке '{self.final_output_json_filepath}': {e}")
-            with open(self.result_output_filepath, 'w', encoding='utf-8') as f_out:
-                f_out.write("Ошибка: Неверный формат JSON в final_output.json\n")
         except Exception as e:
             self.logger.error(f"Ошибка при постобработке и сохранении в '{self.result_output_filepath}': {e}")
             with open(self.result_output_filepath, 'w', encoding='utf-8') as f_out:
@@ -140,20 +129,20 @@ class Orchestrator:
 
     async def run_pipeline(self):
         """Запускает полный конвейер обработки."""
-        self.logger.info("--- Начинаем выполнение конвейера оркестратора ---")
+        
+        final_output_data_for_postprocessing = None # Добавлена переменная для хранения финальных данных
+
         try:
             # Шаг 1: Чтение входного текста
             input_text = await self._read_input_text()
             if not input_text:
                 self.logger.critical("Входной текст пуст. Прерывание конвейера.")
-                # Сохраняем пустой выход или сообщение об ошибке, если вход пуст
-                await self._save_final_output({"error": "Input text is empty."})
-                await self._process_and_save_final_output() # Добавляем вызов для обработки и сохранения
-                return
+                # Если вход пуст, формируем сообщение об ошибке, которое будет передано для постобработки
+                final_output_data_for_postprocessing = {"error": "Input text is empty.", "message": "Ошибка: Входной текст пуст."}
+                return # Возвращаемся, чтобы не продолжать пайплайн
 
             # Шаг 2: Извлечение типа товара
             product_type = await self.product_type_extractor.extract_type(input_text)
-            self.logger.info(f"Определен тип товара: '{product_type}'.")
 
             # Шаг 3: Получение списка характеристик на основе типа товара
             list_of_features = self.data_processor.get_features_list(
@@ -162,8 +151,6 @@ class Orchestrator:
             )
             if not list_of_features:
                 self.logger.warning(f"Не удалось получить список характеристик для типа '{product_type}'. Продолжаем с пустым списком.")
-
-            self.logger.info(f"Сформирован список характеристик для извлечения: {list_of_features}")
 
             # Шаг 4: Извлечение конкретных характеристик товара
             self.logger.info("Начинаем извлечение конкретных характеристик товара.")
@@ -174,39 +161,50 @@ class Orchestrator:
 
             if "error" in final_extracted_features:
                 self.logger.error(f"Произошла ошибка на этапе извлечения характеристик: {final_extracted_features.get('error', 'Неизвестная ошибка')}")
-                await self._save_extracted_features(final_extracted_features)
+                await self._save_extracted_features(final_extracted_features) # Пока сохраняем извлеченные характеристики
+                # Если ошибка на этом этапе, формируем данные для постобработки
+                final_output_data_for_postprocessing = {"error": "Feature extraction failed", "message": final_extracted_features.get('error', 'Ошибка при извлечении характеристик.')}
+                return # Возвращаемся
+
             elif not final_extracted_features:
                 self.logger.warning("Извлеченные характеристики пусты. Возможно, модель не нашла данных или произошла внутренняя ошибка.")
-                await self._save_extracted_features({"status": "No features extracted", "details": "Model returned empty data or encountered an issue."})
+                await self._save_extracted_features({"status": "No features extracted", "details": "Model returned empty data or encountered an issue."}) # Пока сохраняем извлеченные характеристики
+                final_output_data_for_postprocessing = {"status": "No features extracted", "message": "Извлеченные характеристики пусты."}
+                return # Возвращаемся
+
             else:
-                self.logger.info("Все характеристики успешно извлечены.")
                 await self._save_extracted_features(final_extracted_features)
 
             # Шаг 5: Загрузка filtered_DF
             filtered_df = await self._load_filtered_df()
             if filtered_df.empty:
                 self.logger.warning("Отфильтрованный DataFrame пуст. Это может повлиять на финальный вывод.")
+                # Если filtered_df пуст, это может привести к тому, что final_model вернет "нет совпадений"
+                # Мы не прерываемся здесь, а передаем пустой DF дальше, final_model сама решит.
 
             # Шаг 6: Формирование финального вывода с помощью FinalModel
-            self.logger.info("Начинаем формирование финального вывода с помощью FinalModel.")
+            
             final_output = await self.final_model.generate_final_output(
                 extracted_features=final_extracted_features,
                 filtered_DF=filtered_df
             )
-            await self._save_final_output(final_output)
-
-            # Шаг 7: Постобработка и сохранение в result.txt
-            await self._process_and_save_final_output()
+            # Вместо сохранения на диск, получаем данные для постобработки
+            final_output_data_for_postprocessing = await self._get_final_output_data(final_output)
 
         except FileNotFoundError as e:
             self.logger.critical(f"Критическая ошибка: Необходимый файл не найден: {e}")
-            await self._save_final_output({"error": f"Critical file not found: {e}"})
-            await self._process_and_save_final_output() # Добавляем вызов для обработки и сохранения
+            final_output_data_for_postprocessing = {"error": f"Critical file not found: {e}", "message": f"Ошибка: Отсутствует критический файл: {e}"}
         except Exception as e:
             self.logger.critical(f"Критическая непредвиденная ошибка в конвейере: {e}")
-            await self._save_final_output({"error": f"Unexpected critical error in pipeline: {e}"})
-            await self._process_and_save_final_output() # Добавляем вызов для обработки и сохранения
+            final_output_data_for_postprocessing = {"error": f"Unexpected critical error in pipeline: {e}", "message": f"Ошибка: Непредвиденная критическая ошибка: {e}"}
         finally:
+            # Шаг 7: Постобработка и сохранение в result.txt
+            # Этот шаг должен быть выполнен в любом случае, если final_output_data_for_postprocessing установлен
+            if final_output_data_for_postprocessing is not None:
+                await self._process_and_save_final_output(final_output_data_for_postprocessing)
+            else:
+                self.logger.warning("Не удалось получить данные для постобработки финального вывода.")
+
             self.logger.info("--- Завершено выполнение конвейера оркестратора ---")
 
 
