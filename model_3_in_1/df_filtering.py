@@ -1,0 +1,248 @@
+# df_filtering
+
+import re
+import json
+import pandas as pd
+from typing import Dict, List
+from config import AppConfig
+
+class DataFrameFiltering ():    
+    def __init__(self):
+        self.config = AppConfig()
+        self.tolerance_data = self.config.measurement_tolerance
+        self.ignore_list = self.config.ignore_list_FILTERED_BD_BY_JSON
+        self.not_ignore_range_tolerance = self.config.not_ignore_range_tolerance
+
+    def extract(self, df_filtered:pd.DataFrame, features_data:Dict) -> List[Dict]:
+        """
+        Главный метод фильтрации списка изделий по характеристикам.
+        
+        :param df_filtered:     ДФ для группы строк по типу изделия.
+        :param features_data:   список характеристик для фильтрации.
+
+        :returns List[Dict]:    отфильтрованный ДФ в формате .json.
+        """
+        # Создаем новый датафрейм для фильтрации списка
+        filtered_df = df_filtered.copy()
+
+        # Проходимся по каждой характеристике и извлекаем значения из .json
+        if features_data: # Проверяем, что данные были успешно загружены
+            print("\nИзвлеченные характеристики и их значения:")
+            for characteristic, value in features_data.items():
+                # Если характеристика в игнорируемых в config.yaml, пропускаем
+                if characteristic in self.ignore_list:
+                    continue
+                print(f"- {characteristic}: {value}")
+                display_columns = ['артикул товара', characteristic]
+
+                # Допуск от заказчика по выбранной характеристике
+                # берется из config.yaml если есть, иначе = 0
+                tolerance = 0
+                if self.not_ignore_range_tolerance:                     
+                    tolerance = self.tolerance_data.get(characteristic, 0)
+
+                # Фильтруем ДФ по характеристике и ее значению с учетом допуска
+                new_df = self._filter_by_range(filtered_df, characteristic, value, tolerance)
+
+                if len(new_df) == 0:
+                    print(f"По [{characteristic}] пусто. Игнорируем фильтрацию.")
+                else:
+                    print(f"{'-' * 40}")
+                    existing_columns_before = [col for col in display_columns if col in filtered_df.columns]
+                    print(f"До фильтрации по [{characteristic}] == [{value}] было {len(filtered_df)} строк.")
+                    print(filtered_df[existing_columns_before])
+
+                    filtered_df = new_df
+                    existing_columns_after = [col for col in display_columns if col in filtered_df.columns]
+                    print(f"По [{characteristic}] == [{value}] отфильтровалось до {len(filtered_df)} строк.")
+                    print(filtered_df[existing_columns_after])
+
+        print(f"{'-' * 40}")
+        print(filtered_df)
+        print(f"{'-' * 40}")
+
+        # Перевод в .json
+        output_filepath = 'filtered_DF.json'            ## Имя временного выходного файла
+        df_json = self._to_json(filtered_df, output_filepath)
+
+        return df_json, filtered_df
+
+    def _filter_by_range(self, df: pd.DataFrame, column_name: str, value: str|int|float, tolerance:int = 0) -> pd.DataFrame:
+        """
+        Фильтрует df по колонке column_name на основе значения value.
+        - Если value число: фильтрует на точное совпадение.
+        - Если value строка вида "x > N", "A < x <= B": фильтрует по условию.
+        - Если ошибка: возвращает оригинальный df.
+        - Если пустой результат: возвращает пустой df.
+
+        :params df (pd.DataFrame): df для фильтрации.
+        :params column_name (str): имя колонки, по которой происходит фильтрация.
+        :params value (str|int|float): значение фильтрации.
+        :params tolerance (int): допуск на значение.
+
+        :returns result_df: отфильтрованный df.
+        """
+
+        FLOAT_DIGIT = r'\d+(?:\.\d+)?'          # описание float-числа для регэкспа
+        OPER = r'[<>]=?'                        # описание опеации сравнения для регэкспа
+
+        if column_name not in df.columns:
+            return df  # Колонка не существует — ничего не меняем
+
+        # Если колонка заполнена только "пустыми" или "null-подобными" значениями, то игнорировать ее
+        s_lower_stripped = df[column_name].astype(str).str.strip().str.lower()
+        # Определяем маску для значений, которые считаются "пустыми" или "null-подобными"
+        is_empty_or_null_like = (s_lower_stripped == '') | \
+                                (s_lower_stripped == 'null') | \
+                                (s_lower_stripped == 'nan') | \
+                                (s_lower_stripped == 'none')
+
+        # Если все значения, являются пустыми/null-подобными
+        if is_empty_or_null_like.all():
+            return df  # Колонка пуста — ничего не меняем
+
+        # Целевая колонка для фильтрации
+        col = df[column_name]
+        # Тип данных колонки из датафрейма
+        col_type = col.dtype.type  # например numpy.int64, numpy.float64
+
+        try:
+            result_df = df.copy()
+            ############################################################
+            # СИТУАЦИЯ 1. value = число
+            ############################################################
+            if isinstance(value, (int, float)):
+                # Допуск не превращает value в диапазон
+                if tolerance == 0:
+                    # Пробуем привести значение к типу колонки
+                    cast_value = col_type(value)
+                    result_df = df[col == cast_value]
+                    return result_df
+                # Допуск превращает value в диапазон
+                else:
+                    value = f'{value} <= x <= {value}'
+            ############################################################
+            # СИТУАЦИЯ 2. value = любого типа, но не содержащего цифр
+            ############################################################
+            ### if all(not symb.isdigit() for symb in value):              ## 'все' символы 'не являются цифрами' в строке value
+            ###     #if isinstance(value, str) and value:
+            ###     # Пробуем привести значение к типу колонки
+            ###     cast_value = col_type(value)
+            ###     result_df = df[col == cast_value]
+            ###     return result_df
+
+            ############################################################
+            # СИТУАЦИЯ 2. value = строка-диапазон (присутствует один из символов '<', '>')
+            ############################################################
+            if any(symb in value for symb in ['<', '>']):              ## 'какой-то' из символов 'являются < или >' в строке value
+                # Если value = диапазон
+                if isinstance(value, str):
+                    # Очищаем значение от пробелов                
+                    cleaned_value = re.sub(r'\s*', '', value)
+                    # Разбираем регуляркой 2ное условие типа A [<=>] x [<=>] B:
+                    two_side = re.match(fr'^({FLOAT_DIGIT})({OPER})x({OPER})({FLOAT_DIGIT})$', cleaned_value)
+                    # Разбираем регуляркой 1ное условие типа A [<=>] x или x [<=>] B:
+                    one_side = re.match(fr'^({FLOAT_DIGIT})({OPER})x$|^x({OPER})({FLOAT_DIGIT})$', cleaned_value)
+
+                    #print(f">>> value: [{value}]")
+                    if two_side:
+                        #print(f">>> 2ное условие")
+                        # работает как для условий типа A < x < B, так и для условий типа A > x > B.
+                        num_left, op_left, op_right, num_right = two_side.groups()
+                        #print(f">>> {num_left=}, {op_left=}, {op_right=}, {num_right=}")
+
+                        # Блок учета tolerance в условии
+                        if '<' in op_left:
+                            num_left = float(num_left) - tolerance
+                        elif '>' in op_left:
+                            num_left = float(num_left) + tolerance
+                        if '<' in op_right:
+                            num_right = float(num_right) + tolerance
+                        elif '>' in op_right:
+                            num_right = float(num_right) - tolerance
+                        
+                        # Меняем x на выражение с колонкой и выполняем
+                        expr = f'({num_left} {op_left} df["{column_name}"]) & (df["{column_name}"] {op_right} {num_right})'
+                        #print(f">>> {expr=}")
+                        # Создаем маску для фильтрации датафрейма
+                        mask = eval(expr)
+                        #print(f">>> {mask=}")
+                        # Фильтруем датафрейм
+                        result_df = df[mask]
+                        return result_df
+
+                    # Разбираем регуляркой 1ное условие типа A [<=>] x или B [<=>] x:
+                    elif one_side:
+                        num_left, op_left, op_right, num_right = one_side.groups()
+                        # Меняем x на выражение с колонкой и выполняем с учетом tolerance
+                        # Число в выражении слева: A [<>]=? x
+                        if op_left:
+                            if '<' in op_left:          ## A <=? x
+                                expr = f'({float(num_left) - tolerance} {op_left} df["{column_name}"])'
+                            else:                       ## A >=? x
+                                expr = f'({float(num_left) + tolerance} {op_left} df["{column_name}"])'
+                        # Число в выражении справа: x [<>]=? B
+                        else:
+                            if '<' in op_right:          ## x <=? B
+                                expr = f'(df["{column_name}"] {op_right} {float(num_right) + tolerance})'
+                            else:                       ## x >=? B
+                                expr = f'(df["{column_name}"] {op_right} {float(num_right) - tolerance})'
+                        #############################################################
+
+                        # Создаем маску для фильтрации датафрейма
+                        mask = eval(expr)
+                        # Фильтруем датафрейм
+                        result_df = df[mask]
+                        return result_df
+
+                    else:
+                        # Строка, но не условие — возможно, опечатка
+                        return df
+                else:
+                    # Не поддерживаемый тип — игнорируем фильтр
+                    return df
+            ############################################################
+            # СИТУАЦИЯ 3. value = строка-список (присутствует в начале '[' и в конце ']')
+            ############################################################
+
+
+            ############################################################
+            # СИТУАЦИЯ 4. value = остальные ситуации
+            ############################################################
+            # Пробуем привести значение к типу колонки
+            cast_value = col_type(value)
+            result_df = df[col == cast_value]
+            return result_df
+
+        except Exception as e:
+            # Любая ошибка — возвращаем оригинал
+            return df
+    
+        # Если после фильтрации нет строк — возвращаем оригинал
+        # if result_df.empty:
+        #     return df        
+
+        return result_df
+    
+    def _to_json(self, df: pd.DataFrame, output_filepath: str = 'filtered_DF.json') -> List[Dict]:
+        """
+        Преобразует отфильтрованный DataFrame в список JSON-объектов
+        и сохраняет его в указанный файл.
+        Каждый JSON-объект представляет собой одну строку DataFrame.
+
+        :param df (pd.DataFrame): Отфильтрованный DataFrame.
+        :param output_filepath (str): Путь к файлу для сохранения JSON.
+
+        :returns List[Dict]:    отфильтрованный ДФ в формате .json.
+        """
+        json_output = df.to_dict(orient='records')
+        # Это временное сохранение файла.
+        try:
+            with open(output_filepath, 'w', encoding='utf-8') as f:
+                json.dump(json_output, f, ensure_ascii=False, indent=4)
+            print(f"Отфильтрованные данные также сохранены в {output_filepath}")
+        except Exception as e:
+            print(f"Ошибка при временном сохранении {output_filepath}: {e}")
+
+        # Основной возврат метода
+        return json_output

@@ -16,6 +16,7 @@ from extract_product_type import ProductTypeExtractor
 from process_features_output import DataProcessor
 from extract_features_from_item import ItemFeatureExtractor
 from final_model import FinalModel
+from df_filtering import DataFrameFiltering
 
 class Orchestrator:
     """
@@ -175,8 +176,36 @@ class Orchestrator:
             else:
                 await self._save_extracted_features(final_extracted_features)
 
+            # Шаг 4.5 Получение DF_type
+
+            # Читаем главную БД в Датафрейм
+            df_full = pd.read_json('output.json')
+
+            # ДФ изделий выбранного типа
+            df_type = df_full[df_full['тип изделия'] == product_type].copy().dropna(axis='columns', how='all')
+
+            ### ##########
+            ### s_lower_stripped = df_full[df_full['тип изделия'] == product_type].astype(str).str.strip().str.lower() ## ДОБАВЛЕНА
+            ### 
+            ### # Определяем маску для значений, которые считаются "пустыми" или "null-подобными" ## ДОБАВЛЕНА
+            ### is_empty_or_null_like = (s_lower_stripped == '') | \
+            ###                     (s_lower_stripped == 'null') | \
+            ###                     (s_lower_stripped == 'nan') | \
+            ###                     (s_lower_stripped == 'none') ## ДОБАВЛЕНА
+            ### 
+            ### # Если есть хотя бы одно значение, которое НЕ является пустым/null-подобным
+            ### if (~is_empty_or_null_like).any(): ## ИЗМЕНЕНА
+            ### ### if df_filtered[col].notna().any():  ## УДАЛЕНА
+            ### ##########
+
             # Шаг 5: Загрузка filtered_DF
-            filtered_df = await self._load_filtered_df()
+            print('=================================')
+            print(df_type.head()    )
+            print(final_extracted_features)
+            print('=================================')
+            filterer = DataFrameFiltering()
+            filtered_json, filtered_df = filterer.extract(df_type, final_extracted_features)
+            #filtered_df = await self._load_filtered_df()
             if filtered_df.empty:
                 self.logger.warning("Отфильтрованный DataFrame пуст. Это может повлиять на финальный вывод.")
                 # Если filtered_df пуст, это может привести к тому, что final_model вернет "нет совпадений"

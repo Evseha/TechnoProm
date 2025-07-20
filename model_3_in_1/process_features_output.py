@@ -70,7 +70,17 @@ class DataProcessor:
 
         for col in feature_columns:
             # Проверяем, есть ли хотя бы одно не-NaN значение в столбце
-            if df_filtered[col].notna().any():
+            s_lower_stripped = df_filtered[col].astype(str).str.strip().str.lower() ## ДОБАВЛЕНА
+            
+            # Определяем маску для значений, которые считаются "пустыми" или "null-подобными" ## ДОБАВЛЕНА
+            is_empty_or_null_like = (s_lower_stripped == '') | \
+                                    (s_lower_stripped == 'null') | \
+                                    (s_lower_stripped == 'nan') | \
+                                    (s_lower_stripped == 'none') ## ДОБАВЛЕНА
+            
+            # Если есть хотя бы одно значение, которое НЕ является пустым/null-подобным
+            if (~is_empty_or_null_like).any(): 
+            #if df_filtered[col].notna().any():
                 list_of_features.append(col)
         
         self.logger.info(f"Найденные характеристики для типа '{product_type}': {list_of_features}")
