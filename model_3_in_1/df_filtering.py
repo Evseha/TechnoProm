@@ -1,9 +1,10 @@
 # df_filtering
 
 import re
+import math
 import json
 import pandas as pd
-from typing import Dict, List
+from typing import Dict, List, Tuple
 from config import AppConfig
 
 class DataFrameFiltering ():    
@@ -13,7 +14,7 @@ class DataFrameFiltering ():
         self.ignore_list = self.config.ignore_list_FILTERED_BD_BY_JSON
         self.not_ignore_range_tolerance = self.config.not_ignore_range_tolerance
 
-    def extract(self, df_filtered:pd.DataFrame, features_data:Dict) -> List[Dict]:
+    def extract(self, df_filtered:pd.DataFrame, features_data:Dict) -> Tuple[List[Dict], pd.DataFrame]:
         """
         Главный метод фильтрации списка изделий по характеристикам.
         
@@ -27,8 +28,12 @@ class DataFrameFiltering ():
 
         # Проходимся по каждой характеристике и извлекаем значения из .json
         if features_data: # Проверяем, что данные были успешно загружены
+
+            # Сортируем в характеристиках линейные размеры: Д*Ш*В по убыванию.
+            sorted_features_data = self._check_gabarites_in_json(features_data)
+
             print("\nИзвлеченные характеристики и их значения:")
-            for characteristic, value in features_data.items():
+            for characteristic, value in sorted_features_data.items():
                 # Если характеристика в игнорируемых в config.yaml, пропускаем
                 if characteristic in self.ignore_list:
                     continue
@@ -246,3 +251,95 @@ class DataFrameFiltering ():
 
         # Основной возврат метода
         return json_output
+
+    def _check_gabarites_in_json(self, features_data:Dict) -> Dict:
+        """
+        Проверяет входящий .json на наличие характеристик высота/ширина/длина
+        и соответствие их значений правилу:
+        высота <= ширина <= длина
+        Меняет указанные значения местами, чтобы привести к правильному порядку.
+
+        :param features_data (Dict): словарь характеристик исследуемого товара в формате .json
+
+        :return modified_features_data (Dict): обновленный словарь характеристик исследуемого товара в формате .json
+        """
+
+        modified_features_data = features_data.copy()
+        print("\nПроверяем характеристики и их значения:")
+        length = 0
+        width = 0
+        heigth = 0
+
+        length_present = False
+        width_present = False
+        heigth_present = False
+
+        length_changed = False
+        heigth_changed = False
+        width_changed = False
+
+        for characteristic, value in features_data.items():
+            # None-значения игнорируем
+            if value is None:
+                continue
+
+            # Иные "пустые" значения игнорируем
+            if isinstance(value, str):
+                clean_value = value.strip().lower()
+                if clean_value in ['', 'null', 'nan', 'n/a', '-']:
+                    continue
+
+            # NaN-значения игнорируем
+            if isinstance(value, float) and math.isnan(value):
+                continue
+
+            try:
+                converted_value = float(value)
+
+                # Длина должна быть числом
+                if characteristic.lower().strip() == 'длина':
+                    length_present = True
+                    length = converted_value
+
+                # Ширина должна быть числом
+                elif characteristic.lower().strip() == 'ширина':
+                    width_present = True
+                    width = converted_value
+
+                # Высота должна быть числом
+                elif characteristic.lower().strip() == 'высота':
+                    heigth_present = True
+                    heigth = converted_value
+
+                else:
+                    continue
+            except (ValueError, TypeError):
+                continue
+
+        print(f"ПРОВЕРКА: Длина: {length}, ширина: {width}, высота: {heigth}")
+
+        # Если параметр есть и в него вносились изменения
+        if length_present and width_present and length < width:
+            length, width = width, length
+            length_changed = True
+            width_changed = True
+        if length_present and heigth_present and length < heigth:
+            length, heigth = heigth, length
+            length_changed = True
+            heigth_changed = True
+        if width_present and heigth_present and width < heigth:
+            heigth, width = width, heigth
+            heigth_changed = True
+            width_changed = True
+
+        if length_present and length_changed:
+            modified_features_data['длина'] = length
+            print(f"Новое значение длины = {length}")
+        if width_present and width_changed:
+            modified_features_data['ширина'] = width
+            print(f"Новое значение ширины = {width}")
+        if heigth_present and heigth_changed:
+            modified_features_data['высота'] = heigth
+            print(f"Новое значение высоты = {heigth}")
+
+        return modified_features_data
