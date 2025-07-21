@@ -14,7 +14,11 @@ class DataFrameFiltering ():
         self.ignore_list = self.config.ignore_list_FILTERED_BD_BY_JSON
         self.not_ignore_range_tolerance = self.config.not_ignore_range_tolerance
 
+<<<<<<< HEAD
     def extract(self, df_filtered:pd.DataFrame, features_data:Dict) -> Tuple[Dict, pd.DataFrame]:
+=======
+    def extract(self, df_filtered:pd.DataFrame, features_data:Dict) -> Tuple[List[Dict], pd.DataFrame]:
+>>>>>>> e783b4aed5a7168f8645a3049df133788df78875
         """
         Главный метод фильтрации списка изделий по характеристикам.
         
