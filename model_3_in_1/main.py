@@ -199,10 +199,7 @@ class Orchestrator:
             ### ##########
 
             # Шаг 5: Загрузка filtered_DF
-            print('=================================')
-            print(df_type.head()    )
-            print(final_extracted_features)
-            print('=================================')
+
             filterer = DataFrameFiltering()
             filtered_json, filtered_df = filterer.extract(df_type, final_extracted_features)
             #filtered_df = await self._load_filtered_df()
