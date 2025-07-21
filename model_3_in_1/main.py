@@ -38,6 +38,8 @@ class Orchestrator:
         self.data_processor = DataProcessor(logger=self.logger)
         self.item_feature_extractor = ItemFeatureExtractor(logger=self.logger)
         self.final_model = FinalModel(logger=self.logger)
+        self.df_filterer = DataFrameFiltering() # Инициализируем DataFrameFiltering здесь
+
 
     async def _read_input_text(self) -> str:
         """Читает входной текст из файла input.txt."""
@@ -174,7 +176,11 @@ class Orchestrator:
                 return # Возвращаемся
 
             else:
-                await self._save_extracted_features(final_extracted_features)
+                # ***************************************************************
+                # НОВОЕ: Сортируем габариты в extracted_features перед сохранением и дальнейшим использованием
+                processed_extracted_features = self.df_filterer._check_gabarites_in_json(final_extracted_features)
+                await self._save_extracted_features(processed_extracted_features) # Сохраняем уже обработанные характеристики
+                # ***************************************************************
 
             # Шаг 4.5 Получение DF_type
 
@@ -184,25 +190,10 @@ class Orchestrator:
             # ДФ изделий выбранного типа
             df_type = df_full[df_full['тип изделия'] == product_type].copy().dropna(axis='columns', how='all')
 
-            ### ##########
-            ### s_lower_stripped = df_full[df_full['тип изделия'] == product_type].astype(str).str.strip().str.lower() ## ДОБАВЛЕНА
-            ### 
-            ### # Определяем маску для значений, которые считаются "пустыми" или "null-подобными" ## ДОБАВЛЕНА
-            ### is_empty_or_null_like = (s_lower_stripped == '') | \
-            ###                     (s_lower_stripped == 'null') | \
-            ###                     (s_lower_stripped == 'nan') | \
-            ###                     (s_lower_stripped == 'none') ## ДОБАВЛЕНА
-            ### 
-            ### # Если есть хотя бы одно значение, которое НЕ является пустым/null-подобным
-            ### if (~is_empty_or_null_like).any(): ## ИЗМЕНЕНА
-            ### ### if df_filtered[col].notna().any():  ## УДАЛЕНА
-            ### ##########
-
             # Шаг 5: Загрузка filtered_DF
-
-            filterer = DataFrameFiltering()
-            filtered_json, filtered_df = filterer.extract(df_type, final_extracted_features)
-            #filtered_df = await self._load_filtered_df()
+            # Используем обработанные характеристики для фильтрации DataFrame
+            filtered_json, filtered_df = self.df_filterer.extract(df_type, processed_extracted_features)
+            
             if filtered_df.empty:
                 self.logger.warning("Отфильтрованный DataFrame пуст. Это может повлиять на финальный вывод.")
                 # Если filtered_df пуст, это может привести к тому, что final_model вернет "нет совпадений"
@@ -211,7 +202,7 @@ class Orchestrator:
             # Шаг 6: Формирование финального вывода с помощью FinalModel
             
             final_output = await self.final_model.generate_final_output(
-                extracted_features=final_extracted_features,
+                extracted_features=processed_extracted_features, # Передаем обработанные характеристики
                 filtered_DF=filtered_df
             )
             # Вместо сохранения на диск, получаем данные для постобработки
