@@ -68,9 +68,9 @@ class DataFrameFiltering ():
         print(filtered_df)
         print(f"{'-' * 40}")
 
-        # Перевод в .json
-        output_filepath = 'filtered_DF.json'            ## Имя временного выходного файла
-        df_json = self._to_json(filtered_df, output_filepath)
+#        # Перевод в .json
+#        output_filepath = 'filtered_DF.json'            ## Имя временного выходного файла
+#        df_json = self._to_json(filtered_df, output_filepath)
 
         return sorted_features_data, filtered_df
 
@@ -231,28 +231,28 @@ class DataFrameFiltering ():
 
         return result_df
     
-    def _to_json(self, df: pd.DataFrame, output_filepath: str = 'filtered_DF.json') -> List[Dict]:
-        """
-        Преобразует отфильтрованный DataFrame в список JSON-объектов
-        и сохраняет его в указанный файл.
-        Каждый JSON-объект представляет собой одну строку DataFrame.
-
-        :param df (pd.DataFrame): Отфильтрованный DataFrame.
-        :param output_filepath (str): Путь к файлу для сохранения JSON.
-
-        :returns List[Dict]:    отфильтрованный ДФ в формате .json.
-        """
-        json_output = df.to_dict(orient='records')
-        # Это временное сохранение файла.
-        try:
-            with open(output_filepath, 'w', encoding='utf-8') as f:
-                json.dump(json_output, f, ensure_ascii=False, indent=4)
-            print(f"Отфильтрованные данные также сохранены в {output_filepath}")
-        except Exception as e:
-            print(f"Ошибка при временном сохранении {output_filepath}: {e}")
-
-        # Основной возврат метода
-        return json_output
+#    def _to_json(self, df: pd.DataFrame, output_filepath: str = 'filtered_DF.json') -> List[Dict]:
+#        """
+#        Преобразует отфильтрованный DataFrame в список JSON-объектов
+#        и сохраняет его в указанный файл.
+#        Каждый JSON-объект представляет собой одну строку DataFrame.
+#
+#        :param df (pd.DataFrame): Отфильтрованный DataFrame.
+#        :param output_filepath (str): Путь к файлу для сохранения JSON.
+#
+#        :returns List[Dict]:    отфильтрованный ДФ в формате .json.
+#        """
+#        json_output = df.to_dict(orient='records')
+#        # Это временное сохранение файла.
+#        try:
+#            with open(output_filepath, 'w', encoding='utf-8') as f:
+#                json.dump(json_output, f, ensure_ascii=False, indent=4)
+#            print(f"Отфильтрованные данные также сохранены в {output_filepath}")
+#        except Exception as e:
+#            print(f"Ошибка при временном сохранении {output_filepath}: {e}")
+#
+#        # Основной возврат метода
+#        return json_output
 
     def _check_gabarites_in_json(self, features_data:Dict) -> Dict:
         """

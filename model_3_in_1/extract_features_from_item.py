@@ -18,13 +18,17 @@ class ItemFeatureExtractor:
     включающий валидацию ответа и повторные попытки.
     Предназначен для использования в качестве подключаемого сервиса.
     """
-    MAX_RETRIES = 5  # Максимальное количество попыток запроса к модели
-    RETRY_DELAY_SECONDS = 30  # Задержка в секундах между попытками
+#    MAX_RETRIES = 5  # Максимальное количество попыток запроса к модели
+#    RETRY_DELAY_SECONDS = 30  # Задержка в секундах между попытками
 
     def __init__(self, logger: AppLogger):
         self.config = AppConfig()
         self.logger = logger # Получаем логгер из оркестратора
 
+        # Параметры повторных попыток
+        self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES # Используем MAX_BATCH_RETRIES из конфига
+        self.RETRY_DELAY_SECONDS = self.config.BATCH_RETRY_DELAY_SECONDS # Используем BATCH_RETRY_DELAY_SECONDS из конфига
+        
         # Путь к файлу с инструкциями для модели
         self.instructions_file = 'instructions_model_2.txt'
 
@@ -121,6 +125,15 @@ class ItemFeatureExtractor:
 
             except Exception as e: # Ошибка на уровне вызова API (например, проблемы с сетью)
                 self.logger.error(f"Ошибка при вызове API Gemini: {e}. Повторная попытка...")
+                # Добавляем логику переинициализации при сетевых ошибках
+                if isinstance(e, ConnectionError): # Пример для сетевых ошибок
+                    self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
+                    self.gemini_processor = GeminiSimpleTextProcessor(
+                        api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
+                        instructions_file=self.instructions_file,
+                        model_name=self.config.GEMINI_MODEL_NAME,
+                        generation_config=self.config.GEMINI_GENERATION_CONFIG
+                    )
                 if retry_attempt < self.MAX_RETRIES - 1:
                     await asyncio.sleep(self.RETRY_DELAY_SECONDS)
                 else:

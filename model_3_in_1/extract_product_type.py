@@ -22,6 +22,10 @@ class ProductTypeExtractor:
         # Определяем путь к файлу с инструкциями
         self.instructions_file = 'instructions_model_1.txt' 
 
+        # Параметры повторных попыток
+        self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES # Используем MAX_BATCH_RETRIES из конфига
+        self.RETRY_DELAY_SECONDS = self.config.BATCH_RETRY_DELAY_SECONDS # Используем BATCH_RETRY_DELAY_SECONDS из конфига
+
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
@@ -37,24 +41,54 @@ class ProductTypeExtractor:
         """
         self.logger.info("Начинаем извлечение типа товара из текста.")
         product_type_default = "Неизвестный тип товара" # Значение по умолчанию
-
+        
         if not input_text:
             self.logger.warning("Получен пустой текст для извлечения типа товара.")
             return product_type_default
 
-        try:
-            self.logger.info(f"Обрабатываемый текст для типа: '{input_text[:100]}...'")
+        success = False
+        final_product_type = ""
 
-            # Вызываем метод process_text_prompt из GeminiSimpleTextProcessor
-            final_product_type = await self.gemini_processor.process_text_prompt(input_text, self.logger)
+        for retry_attempt in range(self.MAX_RETRIES):
+            try:
+                self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Обрабатываемый текст для типа: '{input_text[:100]}...'")
 
-            if final_product_type:
-                self.logger.info(f"Извлеченный тип товара: '{final_product_type}'.")
-                return final_product_type
-            else:
-                self.logger.warning("Gemini не вернул тип товара. Возвращаем значение по умолчанию.")
-                return product_type_default
+                # Вызываем метод process_text_prompt из GeminiSimpleTextProcessor
+                current_product_type = await self.gemini_processor.process_text_prompt(input_text, self.logger)
 
-        except Exception as e:
-            self.logger.error(f"Произошла ошибка при извлечении типа товара: {e}")
+                if current_product_type:
+                    final_product_type = current_product_type
+                    success = True
+                    self.logger.info(f"Извлеченный тип товара: '{final_product_type}'.")
+                    break # Выход из цикла, если успешно
+
+                else:
+                    self.logger.warning(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Gemini не вернул тип товара.")
+                    if retry_attempt < self.MAX_RETRIES - 1:
+                        self.logger.info(f"Пауза {self.RETRY_DELAY_SECONDS} секунд перед повторной попыткой...")
+                        await asyncio.sleep(self.RETRY_DELAY_SECONDS)
+                    else:
+                        self.logger.error(f"Все {self.MAX_RETRIES} попыток извлечения типа товара завершились неудачей.")
+                        
+            except Exception as e:
+                self.logger.error(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Ошибка при вызове Gemini для извлечения типа товара: {e}")
+                # Добавляем логику переинициализации при сетевых ошибках
+                if isinstance(e, ConnectionError): # Пример для сетевых ошибок
+                    self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
+                    self.gemini_processor = GeminiSimpleTextProcessor(
+                        api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
+                        instructions_file=self.instructions_file,
+                        model_name=self.config.GEMINI_MODEL_NAME,
+                        generation_config=self.config.GEMINI_GENERATION_CONFIG
+                    )
+                if retry_attempt < self.MAX_RETRIES - 1:
+                    self.logger.info(f"Пауза {self.RETRY_DELAY_SECONDS} секунд перед повторной попыткой...")
+                    await asyncio.sleep(self.RETRY_DELAY_SECONDS)
+                else:
+                    self.logger.critical(f"Все {self.MAX_RETRIES} попыток извлечения типа товара завершились неудачей из-за ошибки.")
+            
+        if not success:
+            self.logger.warning("Извлечение типа товара не удалось после всех попыток. Возвращаем значение по умолчанию.")
             return product_type_default
+        else:
+            return final_product_type

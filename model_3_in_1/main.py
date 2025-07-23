@@ -20,7 +20,7 @@ from df_filtering import DataFrameFiltering
 
 class Orchestrator:
     """
-    Класс-оркестратор, объединяющий работу трех (теперь четырех) основных скриптов
+    Класс-оркестратор, объединяющий работу четырех основных скриптов
     для комплексного извлечения характеристик товара и формирования финального вывода.
     """
     def __init__(self):
@@ -29,7 +29,7 @@ class Orchestrator:
 
         self.input_text_filepath = 'input.txt'
         self.full_dataset_json_filepath = 'output.json'
-        self.filtered_df_filepath = 'filtered_DF.json'
+        # self.filtered_df_filepath = 'filtered_DF.json' # ЭТА СТРОКА УДАЛЕНА
         self.extracted_features_filepath = 'extracted_features.json'
         self.result_output_filepath = 'result.txt'
 
@@ -54,25 +54,6 @@ class Orchestrator:
         except Exception as e:
             self.logger.error(f"Ошибка при чтении файла '{self.input_text_filepath}': {e}")
             raise
-
-    async def _load_filtered_df(self) -> pd.DataFrame:
-        """Загружает filtered_DF из файла filtered_DF.json."""
-        if not os.path.exists(self.filtered_df_filepath):
-            self.logger.warning(f"Файл '{self.filtered_df_filepath}' не найден. Возвращаем пустой DataFrame.")
-            return pd.DataFrame()
-        try:
-            with open(self.filtered_df_filepath, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            df = pd.DataFrame(data)
-            self.logger.info(f"Отфильтрованный DataFrame успешно загружен из '{self.filtered_df_filepath}'. Строк: {len(df)}.")
-            return df
-        except json.JSONDecodeError as e:
-            self.logger.error(f"Ошибка декодирования JSON из '{self.filtered_df_filepath}': {e}. Возвращаем пустой DataFrame.")
-            return pd.DataFrame()
-        except Exception as e:
-            self.logger.error(f"Ошибка при загрузке filtered_DF из '{self.filtered_df_filepath}': {e}. Возвращаем пустой DataFrame.")
-            return pd.DataFrame()
-
 
     async def _save_extracted_features(self, data: dict):
         """Сохраняет промежуточные извлеченные характеристики в extracted_features.json."""
@@ -177,7 +158,7 @@ class Orchestrator:
 
             else:
                 # ***************************************************************
-                # НОВОЕ: Сортируем габариты в extracted_features перед сохранением и дальнейшим использованием
+                # Сортируем габариты в extracted_features перед сохранением и дальнейшим использованием
                 processed_extracted_features = self.df_filterer._check_gabarites_in_json(final_extracted_features)
                 await self._save_extracted_features(processed_extracted_features) # Сохраняем уже обработанные характеристики
                 # ***************************************************************
@@ -205,7 +186,7 @@ class Orchestrator:
                 extracted_features=processed_extracted_features, # Передаем обработанные характеристики
                 filtered_DF=filtered_df
             )
-            # Вместо сохранения на диск, получаем данные для постобработки
+            # Вместо сохранения на диск, получаем данные пока для постобработки
             final_output_data_for_postprocessing = await self._get_final_output_data(final_output)
 
         except FileNotFoundError as e:
@@ -216,7 +197,7 @@ class Orchestrator:
             final_output_data_for_postprocessing = {"error": f"Unexpected critical error in pipeline: {e}", "message": f"Ошибка: Непредвиденная критическая ошибка: {e}"}
         finally:
             # Шаг 7: Постобработка и сохранение в result.txt
-            # Этот шаг должен быть выполнен в любом случае, если final_output_data_for_postprocessing установлен
+            # Этот шаг будет выполнен в любом случае, если final_output_data_for_postprocessing установлен
             if final_output_data_for_postprocessing is not None:
                 await self._process_and_save_final_output(final_output_data_for_postprocessing)
             else:
