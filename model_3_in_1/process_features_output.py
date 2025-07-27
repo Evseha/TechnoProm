@@ -43,7 +43,6 @@ class DataProcessor:
         """
         self.logger.info(f"Начинаем определение списка характеристик для типа: '{product_type}'.")
         list_of_features = []
-        full_list_of_features = []
 
         df = self._load_json_to_dataframe(output_json_filepath)
         if df.empty:
@@ -69,19 +68,8 @@ class DataProcessor:
         # Создаем список потенциальных столбцов-фич, исключая фиксированные
         feature_columns = [col for col in df_filtered.columns if col not in fixed_columns]
 
-        ##############################################################
-        # Определяем общее количество строк в отфильтрованном DataFrame
-        # Это нужно для расчета процента заполнения
-        total_rows_in_filtered_df = len(df_filtered)
-        sparsely_filled_columns_info = {}
-        ##############################################################
-
         for col in feature_columns:
             # Проверяем, есть ли хотя бы одно не-NaN значение в столбце
-            # Улучшенная проверка: теперь исключаем также строки 'null', пустые строки и строки из пробелов. ## ДОБАВЛЕНА
-            # Преобразуем колонку в строки, убираем пробелы и приводим к нижнему регистру для унификации. ## ДОБАВЛЕНА
-            
-
             s_lower_stripped = df_filtered[col].astype(str).str.strip().str.lower() ## ДОБАВЛЕНА
             
             # Определяем маску для значений, которые считаются "пустыми" или "null-подобными" ## ДОБАВЛЕНА
@@ -91,46 +79,9 @@ class DataProcessor:
                                     (s_lower_stripped == 'none') ## ДОБАВЛЕНА
             
             # Если есть хотя бы одно значение, которое НЕ является пустым/null-подобным
-            if (~is_empty_or_null_like).any(): ## ИЗМЕНЕНА
-            ### if df_filtered[col].notna().any():  ## УДАЛЕНА
-                # Расчеты для заполненности колонки ## ДОБАВЛЕНА
-                non_na_count = (~is_empty_or_null_like).sum() ## ИЗМЕНЕНА
-                fill_percentage = (non_na_count / total_rows_in_filtered_df) * 100 if total_rows_in_filtered_df > 0 else 0.0 ## ДОБАВЛЕНА
-
+            if (~is_empty_or_null_like).any(): 
+            #if df_filtered[col].notna().any():
                 list_of_features.append(col)
-                full_list_of_features.append({ ## ДОБАВЛЕНА
-                    'name': col, ## ДОБАВЛЕНА
-                    'filled_rows': non_na_count, ## ДОБАВЛЕНА
-                    'fill_percentage': fill_percentage ## ДОБАВЛЕНА
-                }) ## ДОБАВЛЕНА
-        ##############################################################
-                # --- НОВЫЙ КОД ДЛЯ ПРОВЕРКИ ЗАПОЛНЕННОСТИ ---
-                limit_percentage = 20.0
-                if fill_percentage < limit_percentage:
-                    # Получаем индексы строк, где есть непустые значения
-                    # df_filtered[col].dropna() возвращает Series только с непустыми значениями,
-                    # .index.tolist() берет их исходные индексы.
-                    indices_with_data = df_filtered.index[~is_empty_or_null_like].tolist()
-                    sparsely_filled_columns_info[col] = indices_with_data
-                    self.logger.warning(
-                        f"Колонка '{col}' (тип '{product_type}') заполнена менее чем на {limit_percentage:.1f}%"
-                        f"({fill_percentage:.2f}%). Непустые значения находятся в строках: {indices_with_data}"
-                    )
-                # --- КОНЕЦ НОВОГО КОДА ---
         
-        # Выводим сводную информацию о редко заполненных колонках, если таковые есть
-        if sparsely_filled_columns_info:
-            self.logger.info(f"Сводка по редко заполненным колонкам для типа '{product_type}': {sparsely_filled_columns_info}")
-        else:
-            self.logger.info(f"Для типа '{product_type}' не найдено колонок, заполненных менее чем на {limit_percentage:.1f}%.")
-        ##############################################################
-
-        # Форматируем список характеристик для более читаемого лога ## ДОБАВЛЕНА
-        formatted_features_for_log = [ ## ДОБАВЛЕНА
-            f"'{f['name']}' ({f['filled_rows']}, {f['fill_percentage']:.1f}%)" ## ДОБАВЛЕНА
-            for f in full_list_of_features ## ДОБАВЛЕНА
-        ] ## ДОБАВЛЕНА
-        self.logger.info(f"Найденные характеристики для типа '{product_type}': {formatted_features_for_log}") ## ИЗМЕНЕНА
-        ### self.logger.info(f"Найденные характеристики для типа '{product_type}': {list_of_features}") ## УДАЛЕНА
-
+        self.logger.info(f"Найденные характеристики для типа '{product_type}': {list_of_features}")
         return list_of_features
