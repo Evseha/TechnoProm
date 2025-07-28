@@ -59,7 +59,9 @@ class DataFrameFiltering ():
 
                 if len(new_df) == 0:
                     print(f"По [{characteristic}] пусто. Игнорируем фильтрацию.")
-                    #####################
+                    ###############################################################
+                    # Блок для теста пропуска значений.
+                    ###############################################################
                     print(f"{'-' * 40}")
                     existing_columns_before = [col for col in display_columns if col in filtered_df.columns]
                     print(f"До фильтрации по [{characteristic}] == [{value}] было {len(filtered_df)} строк.")
@@ -68,7 +70,8 @@ class DataFrameFiltering ():
                     existing_columns_after = [col for col in display_columns if col in new_df.columns]
                     print(f"По [{characteristic}] == [{value}] отфильтровалось до {len(new_df)} строк.")
                     print(new_df[existing_columns_after])
-                    #####################
+                    ###############################################################
+
                 else:
                     print(f"{'-' * 40}")
                     existing_columns_before = [col for col in display_columns if col in filtered_df.columns]
@@ -143,6 +146,9 @@ class DataFrameFiltering ():
             ############################################################
             if isinstance(value, (int, float)):
                 print(f"СИТУАЦИЯ 1. {value} = число")
+                # Обнуляем допуск, если длина короче 1000 (не длинномер)
+                if column_name.lower() == 'длина' and value < 1000:
+                   tolerance = 0 
                 # Допуск не превращает value в диапазон
                 if tolerance == 0:
                     # Пробуем привести значение к типу колонки
