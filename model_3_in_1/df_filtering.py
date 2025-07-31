@@ -5,7 +5,7 @@ import ast
 import math
 import json
 import pandas as pd
-from typing import Dict, List, Tuple, Any
+from typing import Dict, List, Tuple, Any, Optional
 from config import AppConfig
 
 class DataFrameFiltering ():    
@@ -233,42 +233,29 @@ class DataFrameFiltering ():
                             self._is_string_a_number_list(value)
 
             if is_list_like:
-            #if isinstance(value, list) or (isinstance(value, str) and value.strip().startswith('[')):
-
                 print(f"СИТУАЦИЯ 3. {value} = строка-список. Тип: {type(value)}")
 
-                # Превращаем любой "спископодобный" ввод в каноничную строку вида '[число,число]'
-                if isinstance(value, str):
-                    # Если это строка '21.0, 62.0', делаем из нее '[21.0,62.0]'
-                    if not value.strip().startswith('['):
-                        value = f"[{value.strip()}]"
-                
-                # Приводим искомое значение к каноничному строковому виду без пробелов
-                target_string = str(value).replace(" ", "")
+                # Шаг 3.1: Получаем эталонный отсортированный список
+                target_sorted_list = self._sort_list_from_value(value)  
+                print(f">>> 3. {target_sorted_list} = эталонный отсортированный список. Тип: {type(target_sorted_list)}")
 
-                # Создаем маску, сравнивая значения в колонке (тоже без пробелов) с эталоном
-                mask = col.astype(str).str.replace(" ", "") == target_string
+                # Если не удалось создать эталон (например, value="[1, 'текст']"),
+                # то и сравнивать не с чем. Игнорируем это поле.    
+                if target_sorted_list is None:    
+                    print(f"ОШИБКА: Не удалось разобрать искомое значение-список: {value}. Фильтрация по этому полю пропускается.") ## ДОБАВЛЕНА
+                    return df
+
+                # Шаг 3.2: Фильтруем DataFrame, применяя тот же метод
+                # astype(object) помогает pandas правильно обработать сравнение списков
+                #mask = col.astype(object).apply(self._sort_list_from_value) == target_sorted_list
+                mask = col.astype(object).apply(lambda cell: self._sort_list_from_value(cell) == target_sorted_list)
+
+                print(f">>> 3. {mask} = Фильтруем DataFrame, применяя тот же метод")
+
+
                 result_df = df[mask]
                 return result_df
             
-                ###search_pattern = ''
-
-                ### if len(value) == 2:
-                ###     num1, num2 = value[0], value[1]
-                ###     search_pattern = f"[{num1}, {num2}]"
-                ###     print(f">>> Первое {num1}, второе {num2}. search_pattern = {search_pattern}")
-                ### if len(value) == 3:
-                ###     num1, num2, num3 = value[0], value[1], value[2]
-                ###     search_pattern = f"[{num1}, {num2}, {num3}]"
-                ###     print(f">>> Первое {num1}, второе {num2}, третье {num3}. search_pattern = {search_pattern}")
-                ### else:
-                ###     print(f"Список не из 2 или 3 чисел: {value}")
-
-                ### #search_pattern
-                ### # Пробуем привести значение к типу колонки
-                ### cast_value = col_type(value)
-                ### result_df = df[col == cast_value]
-                ### return result_df
             ############################################################
             # СИТУАЦИЯ 4. value = остальные ситуации
             ############################################################
@@ -283,29 +270,6 @@ class DataFrameFiltering ():
             print(f"ОШИБКА в _filter_by_range: {e}") ## ДОБАВЛЕНА (для отладки)
             return df
     
-#    def _to_json(self, df: pd.DataFrame, output_filepath: str = 'filtered_DF.json') -> List[Dict]:
-#        """
-#        Преобразует отфильтрованный DataFrame в список JSON-объектов
-#        и сохраняет его в указанный файл.
-#        Каждый JSON-объект представляет собой одну строку DataFrame.
-#
-#        :param df (pd.DataFrame): Отфильтрованный DataFrame.
-#        :param output_filepath (str): Путь к файлу для сохранения JSON.
-#
-#        :returns List[Dict]:    отфильтрованный ДФ в формате .json.
-#        """
-#        json_output = df.to_dict(orient='records')
-#        # Это временное сохранение файла.
-#        try:
-#            with open(output_filepath, 'w', encoding='utf-8') as f:
-#                json.dump(json_output, f, ensure_ascii=False, indent=4)
-#            print(f"Отфильтрованные данные также сохранены в {output_filepath}")
-#        except Exception as e:
-#            print(f"Ошибка при временном сохранении {output_filepath}: {e}")
-#
-#        # Основной возврат метода
-#        return json_output
-
     def _check_gabarites_in_json(self, features_data:Dict) -> Dict:
         """
         Проверяет входящий .json на наличие характеристик высота/ширина/длина
@@ -481,3 +445,26 @@ class DataFrameFiltering ():
                 except (ValueError, TypeError):
                     return False
             return False
+        
+    def _sort_list_from_value(self, value: Any) -> Optional[List[float]]:
+        """
+        Принимает значение (которое УЖЕ ПРОВЕРЕНО на то, что это list 
+        или list-like-string) и пытается превратить его в отсортированный 
+        список чисел (float). Возвращает None в случае ошибки парсинга.
+        """
+        try:
+            # Шаг 1: Превращаем значение в объект списка Python.
+            if isinstance(value, str):
+                clean_str = value.strip()
+                if not clean_str.startswith('['):
+                    clean_str = f"[{clean_str}]"
+                parsed_list = ast.literal_eval(clean_str)
+            else: # Сюда попадаем, если value - это уже list
+                parsed_list = value
+
+            # Шаг 2: Превращаем все элементы в float и сортируем.
+            return sorted([float(x) for x in parsed_list])
+
+        except (ValueError, SyntaxError, TypeError):
+            # Эта ошибка случится, если список содержит нечисловые значения.
+            return None
