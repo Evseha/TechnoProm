@@ -7,7 +7,7 @@ class AppConfig:
     # Файлы
     PRICE_SOURCE_FILE = 'Price.txt' # Файл для обработки (str = 'utf-16')
     PROCESSING_INPUT_FILE = 'input.txt' # Временный файл для текущей пачки
-    PROCESSING_OUTPUT_FILE = 'output.txt' # Выходной файл в json
+    PROCESSING_OUTPUT_FILE = 'output.json' # Выходной файл в json
     CHECKPOINT_FILE = 'progress.txt' # Файл-прогресс для продолжения обработки при сбое
     LOG_FILE = 'processing_log.txt' # Логирование процесса обработки
     INSTRUCTIONS_FILE = 'instructions.txt' # Промпт для LLM
