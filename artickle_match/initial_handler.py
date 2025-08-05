@@ -10,7 +10,7 @@ class InitialHandler:
         изделия и выполняет поиск аналога этого изделия среди изделий OSTEC  
 
         Args:
-            json_path (str): имя json-файла, полученного после распознавания pdf
+            item (dict): запись позиции из файла заказа вида {"Наименование": "", "тип_документа": "", "код": "", "изготовитель": "", "ед_изм": "", "количество": ""}
             matching_excel_file (str): xlsx-файл с сопоставленными артикулами OSTEC и конкурентов 
             excel_file_sheet_name (str): название листа в xlsx-файле
             excel_file_column_name (str): название столбца с артикулами конкурентов в xlsx-файле 
@@ -21,6 +21,7 @@ class InitialHandler:
         self.matching_excel_file = matching_excel_file
         self.excel_file_sheet_name = excel_file_sheet_name
         self.excel_file_column_name = excel_file_column_name
+        
         self.df = None
 
 
@@ -77,4 +78,11 @@ class InitialHandler:
             if json_item['код'] in nonmatching_competitors_partnumbers:
                 nonmatching_products.append([0] + [json_item])
         
-        return matching_ostec_products + nonmatching_products    
+        output_list =  matching_ostec_products + nonmatching_products 
+ 
+        output_filename = "input.txt"
+
+        with open(output_filename, 'w', encoding='utf-8') as file:
+            file.write(str(output_list))
+
+        print(f"The results have been written to '{output_filename}' ")
