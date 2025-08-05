@@ -5,7 +5,7 @@ import os
 import json
 import sys
 import pandas as pd
-from typing import Union # Добавлено для типизации
+from typing import Union
 
 # Импорт необходимых классов
 from config import AppConfig
@@ -17,7 +17,8 @@ from process_features_output import DataProcessor
 from extract_features_from_item import ItemFeatureExtractor
 from final_model import FinalModel
 from df_filtering import DataFrameFiltering
-from kit_processor import KitProcessor # Импортируем новый класс
+from kit_processor import KitProcessor
+from initial_handler import InitialHandler  # Импортируем новый класс InitialHandler
 
 class Orchestrator:
     """
@@ -28,8 +29,9 @@ class Orchestrator:
         self.config = AppConfig()
         self.logger = AppLogger("orchestrator_log.log", is_resume=False)
 
-        self.input_text_filepath = 'input.txt'
-        self.full_dataset_json_filepath = 'output.json'
+        # Используем пути из AppConfig
+        self.input_text_filepath = self.config.PROCESSING_INPUT_FILE
+        self.full_dataset_json_filepath = self.config.PROCESSING_OUTPUT_FILE
         self.extracted_features_filepath = 'extracted_features.json'
         self.result_output_filepath = 'result.txt'
 
@@ -37,8 +39,16 @@ class Orchestrator:
         self.data_processor = DataProcessor(logger=self.logger)
         self.item_feature_extractor = ItemFeatureExtractor(logger=self.logger)
         self.final_model = FinalModel(logger=self.logger)
-        self.df_filterer = DataFrameFiltering() # Инициализируем DataFrameFiltering здесь
-        self.kit_processor = KitProcessor(logger=self.logger) # Инициализируем новый класс KitProcessor
+        self.df_filterer = DataFrameFiltering()
+        self.kit_processor = KitProcessor(logger=self.logger)
+        
+        # Инициализируем InitialHandler с параметрами из config.py
+        self.initial_handler = InitialHandler(
+            json_path=self.config.INITIAL_INPUT_JSON_FILE,
+            matching_excel_file=self.config.MATCHING_EXCEL_FILE,
+            excel_file_sheet_name=self.config.MATCHING_EXCEL_SHEET_NAME,
+            excel_file_column_name=self.config.MATCHING_EXCEL_COLUMN_NAME
+        )
 
 
     async def _read_input_text(self) -> str:
@@ -83,7 +93,7 @@ class Orchestrator:
         self.logger.info(f"Начинаем постобработку финальных данных и сохранение в {self.result_output_filepath}.")
         
         main_output_line = ""
-        article_for_kit_processing = None # Переменная для хранения артикула для KitProcessor
+        article_for_kit_processing = None
 
         try:
             # Проверяем, является ли это объект с сообщением "Извините, но совпадений..."
@@ -91,7 +101,7 @@ class Orchestrator:
                 if final_data["message"] == "Извините, но совпадений с Вашим запросом не найдено.":
                     main_output_line = final_data["message"] + "\n"
                     self.logger.info(f"Обнаружено сообщение об отсутствии совпадений: '{main_output_line.strip()}'")
-                    article_for_kit_processing = "N/A" # Указываем, что артикул не найден для комплектации
+                    article_for_kit_processing = "N/A"
                 else:
                     self.logger.warning(f"Неожиданное сообщение в финальных данных: '{final_data['message']}'.")
                     main_output_line = "Ошибка: Неизвестное сообщение в финальных данных\n"
@@ -102,7 +112,7 @@ class Orchestrator:
                 article = item.get("артикул товара", "N/A")
                 product_name = item.get("наименование товара", "N/A")
                 main_output_line = f"{article} {product_name}\n"
-                article_for_kit_processing = article # Получаем артикул для KitProcessor
+                article_for_kit_processing = article
             else:
                 self.logger.warning(f"Неожиданный формат финальных данных: {final_data}.")
                 main_output_line = "Ошибка: Неизвестный формат финальных данных\n"
@@ -117,7 +127,7 @@ class Orchestrator:
             kit_info_output = await self.kit_processor.process_kit_by_article(article_for_kit_processing)
 
             # Вывод информации о комплектации в консоль
-            print(kit_info_output.strip()) # strip() для удаления лишних переносов строк, если они есть в начале/конце
+            print(kit_info_output.strip())
 
             # Объединяем основной вывод и информацию о комплектации
             full_output_content = main_output_line + kit_info_output
@@ -129,88 +139,106 @@ class Orchestrator:
         except Exception as e:
             self.logger.error(f"Ошибка при постобработке и сохранении в '{self.result_output_filepath}': {e}")
             error_message = f"Ошибка: Непредвиденная ошибка при постобработке: {e}\n"
-            print(error_message.strip()) # Вывод ошибки в консоль
+            print(error_message.strip())
             with open(self.result_output_filepath, 'w', encoding='utf-8') as f_out:
                 f_out.write(error_message)
-
 
     async def run_pipeline(self):
         """Запускает полный конвейер обработки."""
         
-        final_output_data_for_postprocessing = None # Добавлена переменная для хранения финальных данных
-
+        final_output_data_for_postprocessing = None
+        
         try:
-            # Шаг 1: Чтение входного текста
-            input_text = await self._read_input_text()
-            if not input_text:
-                self.logger.critical("Входной текст пуст. Прерывание конвейера.")
-                # Если вход пуст, формируем сообщение об ошибке, которое будет передано для постобработки
-                final_output_data_for_postprocessing = {"error": "Input text is empty.", "message": "Ошибка: Входной текст пуст."}
-                return # Возвращаемся, чтобы не продолжать пайплайн
+            # Шаг 0: Запуск InitialHandler для создания input.txt
+            self.logger.info("Запуск InitialHandler для первичной обработки данных.")
+            self.initial_handler.check_similarity()
+            
+            # Шаг 1: Чтение входного текста из input.txt, созданного InitialHandler
+            input_content_str = await self._read_input_text()
+            
+            try:
+                # Входной файл содержит строковое представление списка, поэтому используем eval
+                input_content = eval(input_content_str)
+                # Извлекаем флаг из первого элемента
+                initial_flag = input_content[0][0]
+            except Exception as e:
+                self.logger.critical(f"Не удалось распарсить содержимое input.txt: {e}")
+                final_output_data_for_postprocessing = {"error": "Invalid input file content", "message": "Ошибка: Неверный формат входного файла."}
+                return
 
-            # Шаг 2: Извлечение типа товара
-            product_type = await self.product_type_extractor.extract_type(input_text)
-
-            # Шаг 3: Получение списка характеристик на основе типа товара
-            list_of_features = self.data_processor.get_features_list(
-                self.full_dataset_json_filepath,
-                product_type
-            )
-            if not list_of_features:
-                self.logger.warning(f"Не удалось получить список характеристик для типа '{product_type}'. Продолжаем с пустым списком.")
-
-            # Шаг 4: Извлечение конкретных характеристик товара
-            self.logger.info("Начинаем извлечение конкретных характеристик товара.")
-            final_extracted_features = await self.item_feature_extractor.extract_features(
-                input_text,
-                list_of_features
-            )
-
-            if "error" in final_extracted_features:
-                self.logger.error(f"Произошла ошибка на этапе извлечения характеристик: {final_extracted_features.get('error', 'Неизвестная ошибка')}")
-                await self._save_extracted_features(final_extracted_features) # Пока сохраняем извлеченные характеристики
-                # Если ошибка на этом этапе, формируем данные для постобработки
-                final_output_data_for_postprocessing = {"error": "Feature extraction failed", "message": final_extracted_features.get('error', 'Ошибка при извлечении характеристик.')}
-                return # Возвращаемся
-
-            elif not final_extracted_features:
-                self.logger.warning("Извлеченные характеристики пусты. Возможно, модель не нашла данных или произошла внутренняя ошибка.")
-                await self._save_extracted_features({"status": "No features extracted", "details": "Model returned empty data or encountered an issue."}) # Пока сохраняем извлеченные характеристики
-                final_output_data_for_postprocessing = {"status": "No features extracted", "message": "Извлеченные характеристики пусты."}
-                return # Возвращаемся
-
+            # Проверяем флаг для определения дальнейшего пути
+            if initial_flag == 1:
+                # Сценарий 1: Найден аналог OSTEC
+                self.logger.info("Обнаружен аналог OSTEC. Пропускаем основной конвейер обработки.")
+                
+                # Получаем артикул OSTEC из второго элемента списка
+                ostec_article = input_content[0][1]
+                # Получаем наименование OSTEC из третьего элемента списка
+                ostec_name = input_content[0][2]
+                
+                # Формируем данные для постобработки напрямую
+                final_output_data_for_postprocessing = [{
+                    "артикул товара": ostec_article,
+                    "наименование товара": ostec_name
+                }]
+                
             else:
-                # ***************************************************************
-                # Сортируем габариты в extracted_features перед сохранением и дальнейшим использованием
-                processed_extracted_features = self.df_filterer._check_gabarites_in_json(final_extracted_features)
-                await self._save_extracted_features(processed_extracted_features) # Сохраняем уже обработанные характеристики
-                # ***************************************************************
+                # Сценарий 2: Аналог не найден, запускаем полный конвейер
+                self.logger.info("Аналог OSTEC не найден. Запускаем полный конвейер обработки.")
+                
+                # Входной текст для модели - это JSON-объект с данными, когда флаг 0
+                input_text_for_model = str(input_content[0][1]) # Получаем второй элемент, который является словарем
+                
+                # Шаг 2: Извлечение типа товара
+                product_type = await self.product_type_extractor.extract_type(input_text_for_model)
 
-            # Шаг 4.5 Получение DF_type
+                # Шаг 3: Получение списка характеристик на основе типа товара
+                list_of_features = self.data_processor.get_features_list(
+                    self.full_dataset_json_filepath,
+                    product_type
+                )
+                if not list_of_features:
+                    self.logger.warning(f"Не удалось получить список характеристик для типа '{product_type}'. Продолжаем с пустым списком.")
 
-            # Читаем главную БД в Датафрейм
-            df_full = pd.read_json('output.json')
+                # Шаг 4: Извлечение конкретных характеристик товара
+                self.logger.info("Начинаем извлечение конкретных характеристик товара.")
+                final_extracted_features = await self.item_feature_extractor.extract_features(
+                    input_text_for_model,
+                    list_of_features
+                )
 
-            # ДФ изделий выбранного типа
-            df_type = df_full[df_full['тип изделия'] == product_type].copy().dropna(axis='columns', how='all')
+                if "error" in final_extracted_features:
+                    self.logger.error(f"Произошла ошибка на этапе извлечения характеристик: {final_extracted_features.get('error', 'Неизвестная ошибка')}")
+                    await self._save_extracted_features(final_extracted_features)
+                    final_output_data_for_postprocessing = {"error": "Feature extraction failed", "message": final_extracted_features.get('error', 'Ошибка при извлечении характеристик.')}
+                    return
 
-            # Шаг 5: Загрузка filtered_DF
-            # Используем обработанные характеристики для фильтрации DataFrame
-            filtered_json, filtered_df = self.df_filterer.extract(df_type, processed_extracted_features)
-            
-            if filtered_df.empty:
-                self.logger.warning("Отфильтрованный DataFrame пуст. Это может повлиять на финальный вывод.")
-                # Если filtered_df пуст, это может привести к тому, что final_model вернет "нет совпадений"
-                # Мы не прерываемся здесь, а передаем пустой DF дальше, final_model сама решит.
+                elif not final_extracted_features:
+                    self.logger.warning("Извлеченные характеристики пусты. Возможно, модель не нашла данных или произошла внутренняя ошибка.")
+                    await self._save_extracted_features({"status": "No features extracted", "details": "Model returned empty data or encountered an issue."})
+                    final_output_data_for_postprocessing = {"status": "No features extracted", "message": "Извлеченные характеристики пусты."}
+                    return
 
-            # Шаг 6: Формирование финального вывода с помощью FinalModel
-            
-            final_output = await self.final_model.generate_final_output(
-                extracted_features=processed_extracted_features, # Передаем обработанные характеристики
-                filtered_DF=filtered_df
-            )
-            # Вместо сохранения на диск, получаем данные пока для постобработки
-            final_output_data_for_postprocessing = await self._get_final_output_data(final_output)
+                else:
+                    processed_extracted_features = self.df_filterer._check_gabarites_in_json(final_extracted_features)
+                    await self._save_extracted_features(processed_extracted_features)
+
+                # Шаг 4.5 Получение DF_type
+                df_full = pd.read_json('output.json')
+                df_type = df_full[df_full['тип изделия'] == product_type].copy().dropna(axis='columns', how='all')
+
+                # Шаг 5: Загрузка filtered_DF
+                filtered_json, filtered_df = self.df_filterer.extract(df_type, processed_extracted_features)
+                
+                if filtered_df.empty:
+                    self.logger.warning("Отфильтрованный DataFrame пуст. Это может повлиять на финальный вывод.")
+
+                # Шаг 6: Формирование финального вывода с помощью FinalModel
+                final_output = await self.final_model.generate_final_output(
+                    extracted_features=processed_extracted_features,
+                    filtered_DF=filtered_df
+                )
+                final_output_data_for_postprocessing = await self._get_final_output_data(final_output)
 
         except FileNotFoundError as e:
             self.logger.critical(f"Критическая ошибка: Необходимый файл не найден: {e}")
@@ -220,7 +248,6 @@ class Orchestrator:
             final_output_data_for_postprocessing = {"error": f"Unexpected critical error in pipeline: {e}", "message": f"Ошибка: Непредвиденная критическая ошибка: {e}"}
         finally:
             # Шаг 7: Постобработка и сохранение в result.txt
-            # Этот шаг будет выполнен в любом случае, если final_output_data_for_postprocessing установлен
             if final_output_data_for_postprocessing is not None:
                 await self._process_and_save_final_output(final_output_data_for_postprocessing)
             else:
