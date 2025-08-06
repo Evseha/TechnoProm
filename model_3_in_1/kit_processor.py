@@ -34,7 +34,7 @@ class KitProcessor:
             self.logger.error(f"Произошла ошибка при загрузке или обработке '{self.output_json_filepath}': {e}")
         return article_to_name_map
 
-    def process_kit_by_article(self, target_article: str) -> str: ## ИЗМЕНЕНО (асинхронность)
+    async def process_kit_by_article(self, target_article: str) -> str:
         """
         Находит элемент по Артикулу в kits.json и возвращает строку с содержимым его "Комплектации",
         включая порядковый номер каждого компонента и соответствующее наименование из output.json.
