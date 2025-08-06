@@ -13,16 +13,13 @@ class AppConfig:
     INSTRUCTIONS_FILE = 'instructions.txt' # Промпт для LLM
     DATA_FILE = 'data.txt' # Файл с дополнительными данными для Gemini File API
     FINAL_EXCEL_OUTPUT_FILE = 'processed_data.xlsx' # Финальный Excel файл
-    EXTRACTED_FEATURES = 'extracted_features.json'  # ДОБАВЛЕНО: Извлеченные характеристики моделью 2
-    RESULT_TXT = 'result.txt'                       # ДОБАВЛЕНО
-    FULL_DATASET_JSON_FILRPATH = 'output.json'      # ДОБАВЛЕНО
 
     # Новые параметры для InitialHandler
     INITIAL_INPUT_JSON_FILE = 'data.json'  # Путь к JSON-файлу с входными данными
     MATCHING_EXCEL_FILE = 'ostec_matching_table.xlsx'  # Путь к Excel-файлу с сопоставлениями
     MATCHING_EXCEL_SHEET_NAME = 'list'  # Название листа в Excel-файле
     MATCHING_EXCEL_COLUMN_NAME = 'Артикул конкурента'  # Название столбца с артикулами конкурентов
-    
+
     # Параметры обработки пачек
     BATCH_SIZE = 45 # Размер каждой пачки для обработки (кол-во товарных позиций за раз)
     MAX_BATCH_RETRIES = 5 # Маскмимальное кол-во попыток обработки каждой пачки до корректной остановки
