@@ -1,4 +1,4 @@
-# extract_features_from_item.py - Класс для извлечения характеристик товара из текстовых данных
+# extract_features_from_item.py - Агент 2: Класс для извлечения характеристик товара из текстовых данных
 
 import asyncio
 import os
@@ -10,6 +10,10 @@ from config import AppConfig
 from app_logger import AppLogger
 from gemini_simple_text_processor import GeminiSimpleTextProcessor
 
+
+class FeatureExtractionError(Exception):
+    """Кастомное исключение для ошибок при извлечении характеристик."""
+    pass
 
 class ItemFeatureExtractor:
     """
@@ -69,13 +73,10 @@ class ItemFeatureExtractor:
         
         extracted_data = {} # Словарь для хранения извлеченных характеристик
 
-        if not input_text:
-            self.logger.warning("Получен пустой текст для извлечения характеристик.")
-            return {"error": "Input text is empty"}
-
         if not list_of_features:
-            self.logger.warning("Получен пустой список характеристик для извлечения.")
-            return {"error": "List of features is empty"}
+            self.logger.warning("Получен пустой список характеристик для извлечения. Возвращаем пустой результат.")
+            return {}
+            # raise FeatureExtractionError("List of features is empty")
 
         # Формируем динамический промпт для Gemini
         features_str = ', '.join([f'"{f}"' for f in list_of_features])
@@ -138,13 +139,10 @@ class ItemFeatureExtractor:
                     await asyncio.sleep(self.RETRY_DELAY_SECONDS)
                 else:
                     self.logger.error(f"Все {self.MAX_RETRIES} попыток извлечения характеристик завершились неудачей из-за ошибки API.")
-                    extracted_data = {"error": f"API call failed after max retries: {e}"}
-                    break
-
+                    raise FeatureExtractionError(f"API call failed after max retries: {e}")
 
         if not success: # Если после всех попыток успех не достигнут
-            if not extracted_data: # Если extracted_data не было установлено из последней неудавшейся попытки
-                 extracted_data = {"error": "Feature extraction failed after all retries."}
             self.logger.error("Извлечение характеристик не удалось после всех попыток. Проверьте логи.")
+            raise FeatureExtractionError("Feature extraction failed after all retries.")
             
-        return extracted_data
+        return extracted_data # Этот return сработает только если success == True
