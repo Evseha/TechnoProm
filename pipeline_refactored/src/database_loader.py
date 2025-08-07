@@ -1,30 +1,111 @@
 # src/database_loader.py
       
+import json
 import pandas as pd
 
-class DatabaseLoader:
-    def __init__(self, config, logger):
+from src.config_ import AppConfig
+from src.app_logger_ import AppLogger
+
+class DatabaseLoader():
+    def __init__(self, config: AppConfig, logger: AppLogger):
         self.config = config
         self.logger = logger
-        self.output_json_path = self.config.FULL_DATASET_JSON_FILRPATH
-        # ... другие пути
+        
+        # Для базы данных
+        self.output_json_path = self.config.FULL_DATASET_JSON_FILEPATH
+        # Для файла комплектов
+        self.kits_json_path = self.config.KITS_JSON_FILE
+        # Для файла соответствия Остек-Конкурент
+        self.matching_excel_path = self.config.MATCHING_EXCEL_FILE
+        self.excel_file_sheet_name = self.config.MATCHING_EXCEL_SHEET_NAME
+        self.excel_file_column_name = self.config.MATCHING_EXCEL_COLUMN_NAME
 
+    ##################################################################################################
     def load_all(self) -> dict:
-        databases = {
-            'full_db': self._load_main_df(),    ## Основная база продуктов в виде DataFrame	output.json
-            #'concurent_vs_ostec' / 'matching_df': self._load_matching_df(),
-                                                ## Таблица сопоставлений "конкурент-OSTEC"	ostec_matching_table.xlsx
-            #'kits_data'                        ## Данные о комплектах	kits.json
-            #'article_to_name_map'              ## Словарь "артикул -> наименование" для KitProcessor	output.json
-        }
-        return databases
+        """Главный метод: загружает все данные и возвращает их в словаре."""
+        self.logger.info("Начало загрузки всех статичных баз данных...")
 
-    def _load_main_df(self) -> pd.DataFrame:
+        # Шаг 1: Читаем output.json один раз
+        output_data_list = self._load_json_file(self.output_json_path)
+
+        # Шаг 2: Создаем все нужные структуры и собираем в словарь `db`
+        db = {
+            'df_full': self._create_main_df(output_data_list),                  ## output.json                  == Основная база продуктов в виде DataFrame
+            'article_to_name_map': self._create_article_map(output_data_list),  ## output.json                  == Словарь "артикул -> наименование" для KitProcessor
+            'kits_data': self._load_json_file(self.kits_json_path),             ## kits.json                    == Данные о комплектах
+            'matching_df': self._load_excel_file()                              ## ostec_matching_table.xlsx    == Таблица сопоставлений "конкурент-OSTEC"
+        }
+        self.logger.info("Все статичные базы данных успешно загружены.")
+        return db
+
+    ##################################################################################################
+    def _load_json_file(self, filepath: str) -> list:
+        """Вспомогательный метод для безопасного чтения JSON-файла."""
         try:
-            self.logger.info(f"Загрузка основной БД из {self.output_json_path}...")
-            df = pd.read_json(self.output_json_path)
-            self.logger.info("Основная БД успешно загружена.")
-            return df
+            with open(filepath, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except FileNotFoundError:
+            self.logger.error(f"Файл данных не найден: {filepath}. Возвращен пустой список.")
+            return []
+        except json.JSONDecodeError:
+            self.logger.error(f"Ошибка: Не удалось прочитать JSON-файл '{filepath}'. Проверьте его формат.")
+            return []
         except Exception as e:
-            self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА: Не удалось загрузить основную БД из {self.output_json_path}: {e}. Приложение не может быть запущено.")
-            raise
+            self.logger.error(f"Ошибка при чтении JSON из {filepath}: {e}. Возвращен пустой список.")
+            return []
+
+    ##################################################################################################
+    def _create_main_df(self, data_list: list) -> pd.DataFrame:
+        """Создает DataFrame из списка словарей."""
+        if not data_list:
+            self.logger.critical("Список данных для создания main_df пуст.")
+            raise ValueError("Не удалось загрузить данные для основной базы (main_df).")
+        return pd.DataFrame(data_list)
+
+    ##################################################################################################
+    def _create_article_map(self, data_list: list) -> dict:
+        """Создает словарь 'артикул -> имя' из списка словарей."""
+        self.logger.info("Создание карты 'артикул -> наименование'...")        
+        article_map = {}
+        if not data_list:
+            self.logger.warning("Список данных для создания карты артикулов пуст.")
+            return article_map
+        
+        for item in data_list:
+            # Проверяем, что item - это словарь и в нем есть нужные ключи
+            if isinstance(item, dict):
+                article = item.get("артикул товара")
+                name = item.get("наименование товара")
+                if article and name:
+                    article_map[article] = name
+            else:
+                self.logger.warning(f"Обнаружен некорректный элемент в output.json (не словарь): {item}")
+
+        self.logger.info(f"Карта артикулов успешно создана, {len(article_map)} записей.")        
+        return article_map
+
+    ##################################################################################################
+    def _load_excel_file(self) -> pd.DataFrame:  ## Взят из # initial_handler.py
+        """
+        Безопасно загружает Excel-файл с сопоставлениями артикулов.
+
+        Returns:
+            pd.DataFrame: Загруженный DataFrame или пустой DataFrame в случае любой ошибки.
+        """        
+        try:
+            # Загрузка Эксель файла в DataFrame
+            df = pd.read_excel(self.matching_excel_path, sheet_name=self.excel_file_sheet_name)
+
+            # Проверяем существование колонки
+            if self.excel_file_column_name not in df.columns:
+                self.logger.error(f"Ошибка: Колонка '{self.excel_file_column_name}' не найдена на листе '{self.excel_file_sheet_name}'. Возможные колонки: {list(self.df.columns)}")
+                return pd.DataFrame()
+            else:
+                self.logger.info(f"Файл '{self.matching_excel_path}' успешно загружен.")
+                return df
+        except FileNotFoundError:
+            self.logger.error(f"Ошибка: Файл '{self.matching_excel_path}' не найден.")
+            return pd.DataFrame()
+        except Exception as e:
+            self.logger.error(f"Произошла ошибка при загрузке или обработке '{self.matching_excel_path}':: {e}")
+            return pd.DataFrame()

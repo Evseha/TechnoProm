@@ -2,16 +2,20 @@
 
 import json
 
+# Импорт необходимых классов
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
+
 class EmptyFileError(Exception):
     """Исключение, выбрасываемое, когда файл пуст."""
     pass
 
-class DatabaseHandle():
+class DatabaseHandler:
     """
     Класс, отвечающий за все низкоуровневые операции
     с файлами проекта (чтение и запись).
     """
-    def __init__(self, config, logger):
+    def __init__(self, config: AppConfig, logger: AppLogger):
         self.config = config
         self.logger = logger
         self.input_text_filepath = self.config.PROCESSING_INPUT_FILE

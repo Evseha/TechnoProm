@@ -1,4 +1,4 @@
-# extract_features_from_item.py - Агент 2: Класс для извлечения характеристик товара из текстовых данных
+# src/extract_features_from_item.py - [АГЕНТ 2] Класс для извлечения характеристик товара из текстовых данных
 
 import asyncio
 import os
@@ -6,9 +6,9 @@ import json
 import sys
 import time # Для задержки между попытками
 
-from all.Technoprom.pipeline_refactored.config_ import AppConfig
-from all.Technoprom.pipeline_refactored.app_logger_ import AppLogger
-from gemini_simple_text_processor import GeminiSimpleTextProcessor
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
+from .gemini_simple_text_processor_ import GeminiSimpleTextProcessor
 
 
 class FeatureExtractionError(Exception):

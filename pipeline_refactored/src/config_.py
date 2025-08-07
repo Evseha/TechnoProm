@@ -1,4 +1,4 @@
-# config.py
+# src/config.py
 
 class AppConfig:
     """
@@ -7,21 +7,24 @@ class AppConfig:
     # Файлы
     PRICE_SOURCE_FILE = 'Price.txt' # Файл для обработки (str = 'utf-16')
     PROCESSING_INPUT_FILE = 'input.txt' # Временный файл для текущей пачки
-    PROCESSING_OUTPUT_FILE = 'output.json' # Выходной файл в json
+    #PROCESSING_OUTPUT_FILE = 'output.json' # Выходной файл в json
     CHECKPOINT_FILE = 'progress.txt' # Файл-прогресс для продолжения обработки при сбое
-    LOG_FILE = 'processing_log.txt' # Логирование процесса обработки
+    LOG_FILE = 'logs/processing_log.txt' # Логирование процесса обработки
     INSTRUCTIONS_FILE = 'instructions.txt' # Промпт для LLM
     DATA_FILE = 'data.txt' # Файл с дополнительными данными для Gemini File API
     FINAL_EXCEL_OUTPUT_FILE = 'processed_data.xlsx' # Финальный Excel файл
     EXTRACTED_FEATURES = 'extracted_features.json'  # ДОБАВЛЕНО: Извлеченные характеристики моделью 2
     RESULT_TXT = 'result.txt'                       # ДОБАВЛЕНО
-    FULL_DATASET_JSON_FILRPATH = 'output.json'      # ДОБАВЛЕНО
+    
+    # Файлы
+    FULL_DATASET_JSON_FILEPATH = 'data/output.json'         # ДОБАВЛЕНО
+    INITIAL_INPUT_JSON_FILE = 'data/data.json'              # Путь к JSON-файлу с входными данными
+    KITS_JSON_FILE = 'data/kits.json'                       # ДОБАВЛЕНО
+    MATCHING_EXCEL_FILE = 'data/ostec_matching_table.xlsx'  # Путь к Excel-файлу с сопоставлениями
 
     # Новые параметры для InitialHandler
-    INITIAL_INPUT_JSON_FILE = 'data.json'  # Путь к JSON-файлу с входными данными
-    MATCHING_EXCEL_FILE = 'ostec_matching_table.xlsx'  # Путь к Excel-файлу с сопоставлениями
-    MATCHING_EXCEL_SHEET_NAME = 'list'  # Название листа в Excel-файле
-    MATCHING_EXCEL_COLUMN_NAME = 'Артикул конкурента'  # Название столбца с артикулами конкурентов
+    MATCHING_EXCEL_SHEET_NAME = 'list'                      # Название листа в Excel-файле
+    MATCHING_EXCEL_COLUMN_NAME = 'Артикул конкурента'       # Название столбца с артикулами конкурентов
     
     # Параметры обработки пачек
     BATCH_SIZE = 45 # Размер каждой пачки для обработки (кол-во товарных позиций за раз)

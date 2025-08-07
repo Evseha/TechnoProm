@@ -6,8 +6,9 @@ import os
 import sys # Добавлено для AppLogger
 
 # Импортируем AppLogger для передачи его в конструктор
-from all.Technoprom.pipeline_refactored.app_logger_ import AppLogger
-from src.utils import Utils ## ДОБАВЛЕНО
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
+from .utils import Utils
 
 class DataProcessor:
     """
@@ -15,8 +16,9 @@ class DataProcessor:
     и извлечения списка релевантных характеристик.
     Предназначен для использования в качестве подключаемого сервиса.
     """
-    def __init__(self, logger: AppLogger, db: dict):
-        self.logger = logger # Получаем логгер из оркестратора
+    def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
+        self.config = config
+        self.logger = logger
         self.df_full = db.get('full_db') ## ДОБАВЛЕНО
 
 ###    def _load_json_to_dataframe(self, output_json_filepath: str) -> pd.DataFrame:
