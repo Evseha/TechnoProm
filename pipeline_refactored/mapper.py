@@ -34,16 +34,12 @@ initial_handler = InitialHandler(config=config, logger=logger, db=db)
 orchestrator_3in1 = Orchestrator3in1(config=config, logger=logger, db=db)
 kit_processor = KitProcessor(config=config, logger=logger, db=db)
 db_handler = DatabaseHandler(config=config, logger=logger)
-result_formatter = ResultFormatter(
-    config=config,
-    logger=logger,
-    db_handler=db_handler,
-    kit_processor=kit_processor)
+result_formatter = ResultFormatter(config=config, logger=logger, db_handler=db_handler)
 
 # =======================================================================
 # ГЛАВНАЯ УПРАВЛЯЮЩАЯ ФУНКЦИЯ (API для Gradio)
 # =======================================================================
-async def process_request(filepath: str) -> list:
+async def process_request(filepath: str) -> str:
     """
     Полный цикл обработки одного файла заявки клиента.
     Это единственная функция, которую будет "видеть" и вызывать Gradio.
@@ -69,7 +65,7 @@ async def process_request(filepath: str) -> list:
     results_with_kits = kit_processor.process_batch(final_results)
 
     # 5. Форматирование отчета (Степановский Д.)
-    final_result = result_formatter.format(results_with_kits)
+    final_result = result_formatter.format_and_save_batch(results_with_kits)
     
     logger.info("Обработка запроса завершена.")
     return final_result
@@ -85,7 +81,10 @@ async def run_llm_tasks(positions_to_process: list) -> list:
     tasks = []
     for position in positions_to_process:
         if position is not None:                        # Создаем реальную задачу
-            task = asyncio.create_task(orchestrator_3in1.find_product(position))
+            # Преобразуем словарь в строку формата JSON для передачи в LLM-пайплайн
+            position_as_string = json.dumps(position, ensure_ascii=False)
+
+            task = asyncio.create_task(orchestrator_3in1.find_product(position_as_string))
         else:                # Для пустых мест создаем "пустую" корутину, которая мгновенно вернет None
             task = asyncio.sleep(0, result=None)
         tasks.append(task)

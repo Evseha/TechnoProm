@@ -16,11 +16,14 @@ class AppConfig:
     EXTRACTED_FEATURES = 'extracted_features.json'  # ДОБАВЛЕНО: Извлеченные характеристики моделью 2
     RESULT_TXT = 'result.txt'                       # ДОБАВЛЕНО
     
-    # Файлы
-    FULL_DATASET_JSON_FILEPATH = 'data/output.json'         # ДОБАВЛЕНО
-    INITIAL_INPUT_JSON_FILE = 'data/data.json'              # Путь к JSON-файлу с входными данными
-    KITS_JSON_FILE = 'data/kits.json'                       # ДОБАВЛЕНО
-    MATCHING_EXCEL_FILE = 'data/ostec_matching_table.xlsx'  # Путь к Excel-файлу с сопоставлениями
+    # Статичные Файлы (каталог data/)
+    FULL_DATASET_JSON_FILEPATH = 'data/output.json'              # Полная БД товаров Ostec
+    INITIAL_INPUT_JSON_FILE = 'data/data.json'                   # Путь к JSON-файлу с входными данными (Имитация выхода начального блока: экстракторая PDF)
+    KITS_JSON_FILE = 'data/kits.json'                            # Путь к JSON-файлу с комплектами
+    MATCHING_EXCEL_FILE = 'data/ostec_matching_table.xlsx'       # Путь к Excel-файлу с сопоставлениями "конкурент-Ostec"
+    INSTRUCTIONS_MODEL_1 = 'data/instructions_model_1.txt'       # ФАйл с инструкциями (промпт) для Агента 1
+    INSTRUCTIONS_MODEL_2 = 'data/instructions_model_2.txt'       # ФАйл с инструкциями (промпт) для Агента 2
+    INSTRUCTIONS_MODEL_3 = 'data/instructions_model_3.txt'       # ФАйл с инструкциями (промпт) для Агента 3
 
     # Новые параметры для InitialHandler
     MATCHING_EXCEL_SHEET_NAME = 'list'                      # Название листа в Excel-файле

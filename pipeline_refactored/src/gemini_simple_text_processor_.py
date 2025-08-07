@@ -11,10 +11,13 @@ class GeminiSimpleTextProcessor:
     предназначенный для обработки одиночных текстовых запросов
     и получения чистого текстового ответа.
     """
-    def __init__(self, api_key_env_var: str, instructions_file: str,
-                 model_name: str, generation_config: dict):
+    def __init__(self,
+                 api_key_env_var: str,
+                 ### instructions_file: str,
+                 model_name: str,
+                 generation_config: dict):
         self.api_key_env_var = api_key_env_var
-        self.instructions_file = instructions_file
+        ### self.instructions_file = instructions_file
         self.model_name = model_name
         self.generation_config = generation_config if generation_config is not None else {}
 
@@ -32,25 +35,27 @@ class GeminiSimpleTextProcessor:
         genai.configure(api_key=api_key)
         self.model = genai.GenerativeModel(self.model_name)
 
-    async def process_text_prompt(self, text_prompt: str, logger) -> str:
+    async def process_text_prompt(self, text_prompt: str, instructions: str, logger) -> str:
         """
         Отправляет текстовый промпт модели Gemini и возвращает очищенный строковый результат.
 
         Args:
             text_prompt (str): Входной текст для обработки (например, описание товара).
+            instructions (str): Готовый текст инструкций для модели.
             logger: Объект логгера для записи сообщений.
 
         Returns:
             str: Очищенный ответ от модели (тип товара) или пустая строка в случае ошибки.
         """
         try:
-            # Читаем инструкции для модели
-            if not os.path.exists(self.instructions_file):
-                logger.error(f"Файл инструкций '{self.instructions_file}' не найден.")
-                return ""
+            # Инструкции для модели
 
-            with open(self.instructions_file, 'r', encoding='utf-8') as f:
-                instructions = f.read()
+###            if not os.path.exists(self.instructions_file):
+###                logger.error(f"Файл инструкций '{self.instructions_file}' не найден.")
+###                return ""
+###
+###            with open(self.instructions_file, 'r', encoding='utf-8') as f:
+###                instructions = f.read()
 
             # Создаем историю чата: сначала инструкции, затем пользовательский промпт
             # Включаем инструкции прямо в промпт.

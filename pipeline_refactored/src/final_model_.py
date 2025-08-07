@@ -17,12 +17,12 @@ class FinalModel:
     используя результаты предыдущих шагов и собственные инструкции
     модели Gemini.
     """
-    def __init__(self, logger: AppLogger):
-        self.config = AppConfig()
+    def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
+        self.config = config
         self.logger = logger
 
-        # Путь к файлу с инструкциями для этой модели
-        self.instructions_file = 'instructions_model_3.txt'
+        # Получаем готовый текст инструкции из db
+        self.instructions_text = db['instruction_3'] ## ИЗМЕНЕНО
 
         # Параметры повторных попыток
         self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES
@@ -31,7 +31,7 @@ class FinalModel:
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-            instructions_file=self.instructions_file,
+            ### instructions_file=self.instructions_file,
             model_name=self.config.GEMINI_MODEL_NAME,
             generation_config=self.config.GEMINI_GENERATION_CONFIG
         )
@@ -60,9 +60,11 @@ class FinalModel:
 
         for retry_attempt in range(self.MAX_RETRIES):
             try:
-                self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini для формирования финального вывода. Длина промпта: {len(full_prompt)} символов.")
-                final_output_raw = await self.gemini_processor.process_text_prompt(full_prompt, self.logger)
-
+                self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini...")
+                # Передаем готовый текст инструкции
+                final_output_raw = await self.gemini_processor.process_text_prompt(
+                    full_prompt, self.instructions_text, self.logger)
+                
                 if final_output_raw:
                     try:
                         clean_response = final_output_raw.strip()
@@ -128,13 +130,15 @@ class FinalModel:
                         await asyncio.sleep(self.RETRY_DELAY_SECONDS)
                     
             except Exception as e:
-                self.logger.error(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Ошибка при вызове Gemini для формирования финального вывода: {e}")
+                self.logger.error(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Ошибка при вызове Gemini...")
+                ### self.logger.error(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Ошибка при вызове Gemini для формирования финального вывода: {e}")
                 # Добавляем логику переинициализации при сетевых ошибках
                 if isinstance(e, ConnectionError): # Пример для сетевых ошибок
-                    self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
+                    self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini...")                    
+                    ### self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
                     self.gemini_processor = GeminiSimpleTextProcessor(
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-                        instructions_file=self.instructions_file,
+                        ### instructions_file=self.instructions_file,
                         model_name=self.config.GEMINI_MODEL_NAME,
                         generation_config=self.config.GEMINI_GENERATION_CONFIG
                     )

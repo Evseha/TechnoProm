@@ -15,13 +15,13 @@ class ProductTypeExtractor:
     с использованием модели Gemini через GeminiSimpleTextProcessor.
     Предназначен для использования в качестве подключаемого сервиса.
     """
-    def __init__(self, config: AppConfig, logger: AppLogger):
+    def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
         self.config = config
         self.logger = logger    
 
-        # Определяем путь к файлу с инструкциями
-        self.instructions_file = 'instructions_model_1.txt' 
-
+        # Получаем готовый текст инструкции из db ## ИЗМЕНЕНО
+        self.instructions_text = db['instruction_1'] ## ИЗМЕНЕНО
+        
         # Параметры повторных попыток
         self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES # Используем MAX_BATCH_RETRIES из конфига
         self.RETRY_DELAY_SECONDS = self.config.BATCH_RETRY_DELAY_SECONDS # Используем BATCH_RETRY_DELAY_SECONDS из конфига
@@ -29,7 +29,7 @@ class ProductTypeExtractor:
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-            instructions_file=self.instructions_file,
+            ### instructions_file=self.instructions_file,
             model_name=self.config.GEMINI_MODEL_NAME,
             generation_config=self.config.GEMINI_GENERATION_CONFIG
         )
@@ -54,7 +54,10 @@ class ProductTypeExtractor:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Обрабатываемый текст для типа: '{input_text[:100]}...'")
 
                 # Вызываем метод process_text_prompt из GeminiSimpleTextProcessor
-                current_product_type = await self.gemini_processor.process_text_prompt(input_text, self.logger)
+                current_product_type = await self.gemini_processor.process_text_prompt(
+                    input_text,
+                    self.instructions_text, ## ДОБАВЛЕНО
+                    self.logger)
 
                 if current_product_type:
                     final_product_type = current_product_type
@@ -77,7 +80,7 @@ class ProductTypeExtractor:
                     self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
                     self.gemini_processor = GeminiSimpleTextProcessor(
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-                        instructions_file=self.instructions_file,
+                        #instructions_file=self.instructions_file,
                         model_name=self.config.GEMINI_MODEL_NAME,
                         generation_config=self.config.GEMINI_GENERATION_CONFIG
                     )

@@ -474,6 +474,7 @@ class DataFrameFiltering ():
         df_type = full_df[full_df['тип изделия'] == product_type].copy()
         
         if df_type.empty:
+            self.logger.warning("Отфильтрованный DataFrame пуст. Это может повлиять на финальный вывод.")
             return df_type # Возвращаем пустой DF, если для типа нет данных
 
         cols_to_drop = []

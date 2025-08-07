@@ -19,6 +19,10 @@ class DatabaseLoader():
         self.matching_excel_path = self.config.MATCHING_EXCEL_FILE
         self.excel_file_sheet_name = self.config.MATCHING_EXCEL_SHEET_NAME
         self.excel_file_column_name = self.config.MATCHING_EXCEL_COLUMN_NAME
+        # Добавляем пути к инструкциям Агентов 1-3
+        self.instructions_path_1 = self.config.INSTRUCTIONS_MODEL_1
+        self.instructions_path_2 = self.config.INSTRUCTIONS_MODEL_2
+        self.instructions_path_3 = self.config.INSTRUCTIONS_MODEL_3
 
     ##################################################################################################
     def load_all(self) -> dict:
@@ -33,7 +37,10 @@ class DatabaseLoader():
             'df_full': self._create_main_df(output_data_list),                  ## output.json                  == Основная база продуктов в виде DataFrame
             'article_to_name_map': self._create_article_map(output_data_list),  ## output.json                  == Словарь "артикул -> наименование" для KitProcessor
             'kits_data': self._load_json_file(self.kits_json_path),             ## kits.json                    == Данные о комплектах
-            'matching_df': self._load_excel_file()                              ## ostec_matching_table.xlsx    == Таблица сопоставлений "конкурент-OSTEC"
+            'matching_df': self._load_excel_file(),                             ## ostec_matching_table.xlsx    == Таблица сопоставлений "конкурент-OSTEC"
+            'instruction_1': self._load_text_file(self.instructions_path_1),    ##
+            'instruction_2': self._load_text_file(self.instructions_path_2),    ##
+            'instruction_3': self._load_text_file(self.instructions_path_3)     ##
         }
         self.logger.info("Все статичные базы данных успешно загружены.")
         return db
@@ -109,3 +116,16 @@ class DatabaseLoader():
         except Exception as e:
             self.logger.error(f"Произошла ошибка при загрузке или обработке '{self.matching_excel_path}':: {e}")
             return pd.DataFrame()
+        
+    ##################################################################################################
+    def _load_text_file(self, filepath: str) -> str:
+        """Вспомогательный метод для безопасного чтения простого текстового файла."""
+        try:
+            with open(filepath, 'r', encoding='utf-8') as f:
+                return f.read()
+        except FileNotFoundError:
+            self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА: Файл инструкций не найден: {filepath}. Работа невозможна.")
+            raise
+        except Exception as e:
+            self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА при чтении файла инструкций {filepath}: {e}")
+            raise
