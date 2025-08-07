@@ -1,0 +1,41 @@
+# =================================================================
+# Файл .gitignore для проекта Mapper
+# =================================================================
+# 1. Виртуальные окружения
+/venv_mapper/
+/venv/
+/.venv/
+/env/
+/.env/
+/env.bak/
+/venv.bak/
+
+# 2. Файлы с секретами и переменными окружения
+.env
+.env.*
+!.env.example
+
+# 3. Кэш Python и скомпилированные файлы
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.so
+
+# 4. Логи и временные файлы
+/logs/
+*.log
+*.log.*
+/result.txt
+/extracted_features.json
+/filtered_DF.json
+/input.txt
+/progress.txt
+/processed_data.xlsx
+
+# 5. Файлы IDE и редакторов кода
+.idea/
+.vscode/
+*.swp
+*.swo
+
