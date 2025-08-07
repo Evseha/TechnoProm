@@ -3,19 +3,22 @@
 import asyncio
 import pandas as pd
 import json
+### import sys
 
 #########################################################################
 # ИНИЦИАЛИЗАЦИЯ И "СБОРКА" ПРИЛОЖЕНИЯ
 #########################################################################
 # 1. Импортируем все необходимые сервисы
-from all.Technoprom.pipeline_refactored.config_ import AppConfig
-from all.Technoprom.pipeline_refactored.app_logger_ import AppLogger
+from src.config_ import AppConfig
+from src.app_logger_ import AppLogger
 from src.database_loader import DatabaseLoader        # Сервис загрузки данных (...)
 from src.file_extractor import FileExtractor          # Сервис предобработки файлов (Лесков Е.)
-from src.initial_handler import InitialHandler        # Сервис "быстрого" поиска (Егоров А.)
+from src.initial_handler_ import InitialHandler        # Сервис "быстрого" поиска (Егоров А.)
 from src.orchestrator_3in1 import Orchestrator3in1    # Наш "тяжелый" LLM-пайплайн (Степановский Д.)
-from src.kit_finder import KitFinder                  # Сервис поиска комплектов (Степановский Д., Мазетова О.)
-from src.report_formatter import ReportFormatter      # Сервис финального форматирования (Степановский Д.)
+from src.kit_processor_ import KitProcessor           # Сервис поиска комплектов (Степановский Д., Мазетова О.)
+from src.result_formatter import ResultFormatter      # Сервис финального форматирования (Степановский Д.)
+from src.database_handler import DatabaseHandler
+
 
 # 2. Создаем базовые компоненты: Config и Logger
 config = AppConfig()
@@ -29,8 +32,13 @@ db = db_loader.load_all()
 file_extractor = FileExtractor(config=config, logger=logger, db=db)
 initial_handler = InitialHandler(config=config, logger=logger, db=db)
 orchestrator_3in1 = Orchestrator3in1(config=config, logger=logger, db=db)
-kit_finder = KitFinder(config=config, logger=logger, db=db)
-report_formatter = ReportFormatter(config=config, logger=logger)
+kit_processor = KitProcessor(config=config, logger=logger, db=db)
+db_handler = DatabaseHandler(config=config, logger=logger)
+result_formatter = ResultFormatter(
+    config=config,
+    logger=logger,
+    db_handler=db_handler,
+    kit_processor=kit_processor)
 
 # =======================================================================
 # ГЛАВНАЯ УПРАВЛЯЮЩАЯ ФУНКЦИЯ (API для Gradio)
@@ -46,7 +54,7 @@ async def process_request(filepath: str) -> list:
     dirty_positions = file_extractor.extract_positions(filepath)
     
     # 2. Быстрый поиск (Егоров А.)
-    final_results, unprocessed_for_llm = initial_handler.process_batch(dirty_positions)
+    final_results, unprocessed_for_llm = initial_handler.check_similarity(dirty_positions)
     
     # 3. Медленный LLM-поиск (Степановский Д.)
     # Эта сложная логика может быть спрятана в отдельный "менеджер задач"
@@ -58,13 +66,13 @@ async def process_request(filepath: str) -> list:
             final_results[i] = result_item
 
     # 4. Поиск комплектов (Степановский Д., Мазетова О.)
-    results_with_kits = kit_finder.process_batch(final_results)
+    results_with_kits = kit_processor.process_batch(final_results)
 
     # 5. Форматирование отчета (Степановский Д.)
-    final_report = report_formatter.format(results_with_kits)
+    final_result = result_formatter.format(results_with_kits)
     
     logger.info("Обработка запроса завершена.")
-    return final_report
+    return final_result
 
 # =======================================================================
 # Вспомогательная функция для инкапсуляции логики LLM-задач
@@ -99,7 +107,7 @@ if __name__ == "__main__":
     # Она нужна только для того, чтобы запустить скрипт напрямую для теста.
     
     # 1. Получаем путь к тестовому файлу (например, из конфига)
-    test_file_path = config.TEST_FILE_PATH
+    test_file_path = config.PROCESSING_INPUT_FILE
 
     # 2. Запускаем основной асинхронный процесс
     try:

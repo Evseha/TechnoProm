@@ -6,13 +6,16 @@ import math
 import json
 import pandas as pd
 from typing import Dict, List, Tuple, Any, Optional
-from all.Technoprom.pipeline_refactored.config_ import AppConfig
 
-from src.utils import Utils
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
+from .utils import Utils
 
 class DataFrameFiltering ():    
-    def __init__(self):
-        self.config = AppConfig()
+    def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
+        self.config = config
+        self.logger = logger
+        
         self.tolerance_data = self.config.measurement_tolerance
         self.ignore_list = self.config.ignore_list_FILTERED_BD_BY_JSON
         self.not_ignore_range_tolerance = self.config.not_ignore_range_tolerance

@@ -1,0 +1,73 @@
+# src/initial_handler.py
+
+import json
+import pandas as pd
+from typing import Dict, Tuple, List, Optional
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
+
+class InitialHandler:
+    """
+    Выполняет "быстрый" пакетный поиск точных совпадений артикулов конкурентов
+    с артикулами OSTEC по заранее подготовленной таблице сопоставлений.
+    """
+    def __init__(self, config: AppConfig, logger: AppLogger, db: Dict):
+        self.config = config
+        self.logger = logger
+        self.matching_df = db['matching_df']
+
+    def check_similarity(self, dirty_positions: list[dict]) -> Tuple[list, list]:
+        """
+        Выполняет "быстрый" поиск по таблице сопоставлений для пакета позиций.
+
+        Args:
+            dirty_positions (list[dict]): Список словарей, представляющих "грязные"
+                                          позиции, извлеченные из файла.
+
+        Returns:
+            Tuple[list, list]: Кортеж из двух списков:
+                1.  final_results: Список с найденными совпадениями (dict)
+                    или None, если совпадение не найдено.
+                совпадения в словаре по полям:
+                    "артикул товара"
+                    "наименование товара"
+                    "количество"
+                    "ед. измерения"
+                2.  unprocessed_for_llm: Список с исходными позициями (dict),
+                    для которых не нашлось совпадений, или None.
+        """
+        self.logger.info(f"InitialHandler: начало быстрого поиска для {len(dirty_positions)} позиций.")
+
+        final_results: List[Optional[dict]] = [None] * len(dirty_positions)
+        unprocessed_for_llm: List[Optional[dict]] = [None] * len(dirty_positions)
+
+        # Создаем множество (set) из всех артикулов конкурентов для ОЧЕНЬ быстрого поиска
+        matching_partnumbers = set(self.matching_df['Артикул конкурента'].dropna().unique())
+
+        for i, position in enumerate(dirty_positions):
+            # Используем .get() для безопасного извлечения, на случай если ключа 'код' нет
+            partnumber = position.get('код')
+            units = position.get('ед_изм')
+            quantity = position.get('количество')
+
+            # Проверяем, есть ли артикул и находится ли он в нашем множестве артикулов
+            if partnumber and partnumber in matching_partnumbers:
+                # Совпадение найдено. Находим соответствующую строку в DataFrame.
+                match_row = self.matching_df.loc[self.matching_df['Артикул конкурента'] == partnumber]
+                
+                # Формируем результат в виде словаря
+                found_product = {
+                    "артикул товара": match_row['Артикул OSTEC'].iloc[0],
+                    "наименование товара": match_row['Наименование OSTEC новое'].iloc[0],
+                    "количество": quantity,
+                    "единицы измерения": units
+                }
+                final_results[i] = found_product
+            else:
+                # Совпадение не найдено
+                unprocessed_for_llm[i] = position
+
+        found_count = len(dirty_positions) - unprocessed_for_llm.count(None)
+        self.logger.info(f"InitialHandler: найдено {found_count} прямых совпадений.")
+        return final_results, unprocessed_for_llm
+        

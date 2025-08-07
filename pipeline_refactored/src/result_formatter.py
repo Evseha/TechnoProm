@@ -2,11 +2,13 @@
 
 from typing import Union
 
-from all.Technoprom.pipeline_refactored.src.kit_processor_ import KitProcessor # Импортируем новый класс        
-from src.database_handler import DatabaseHandle # ДОБАВЛЕНО
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
+from .kit_processor_ import KitProcessor        
+from .database_handler import DatabaseHandler
 
 class ResultFormatter():
-    def __init__(self, config, logger, db_handler: DatabaseHandle, kit_processor: KitProcessor):
+    def __init__(self, config: AppConfig, logger: AppLogger, db_handler: DatabaseHandler, kit_processor: KitProcessor):
         self.config = config
         self.logger = logger
 
