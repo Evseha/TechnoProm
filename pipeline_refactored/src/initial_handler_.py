@@ -52,7 +52,7 @@ class InitialHandler:
 
             # Проверяем, есть ли артикул и находится ли он в нашем множестве артикулов
             if partnumber and partnumber in matching_partnumbers:
-                # Совпадение найдено. Находим соответствующую строку в DataFrame.
+                # ВЕТКА: СОВПАДЕНИЕ НАЙДЕНО. Находим соответствующую строку в DataFrame.
                 match_row = self.matching_df.loc[self.matching_df['Артикул конкурента'] == partnumber]
                 
                 # Формируем результат в виде словаря
@@ -62,12 +62,18 @@ class InitialHandler:
                     "количество": quantity,
                     "единицы измерения": units
                 }
-                final_results[i] = found_product
-            else:
-                # Совпадение не найдено
-                unprocessed_for_llm[i] = position
+                # Логируем, что именно было найдено. ## ДОБАВЛЕНО
+                self.logger.info(f"{i}. Найдено прямое совпадение: Артикул конкурента '{partnumber}' -> Артикул OSTEC '{found_product['артикул товара']}'")
 
-        found_count = len(dirty_positions) - unprocessed_for_llm.count(None)
+                final_results[i] = found_product
+                unprocessed_for_llm[i] = None            ## ДОБАВЛЕНО: Явно указываем, что для LLM этой позиции нет
+            else:
+                # ВЕТКА: СОВПАДЕНИЕ НЕ НАЙДЕНО
+                unprocessed_for_llm[i] = position
+                self.logger.info(f"{i}. Не найдено прямое совпадение для позиции: '{position}'")
+
+        found_count = unprocessed_for_llm.count(None)
         self.logger.info(f"InitialHandler: найдено {found_count} прямых совпадений.")
+
         return final_results, unprocessed_for_llm
         

@@ -54,8 +54,9 @@ async def process_request(filepath: str) -> str:
     
     # 3. Медленный LLM-поиск (Степановский Д.)
     # Эта сложная логика может быть спрятана в отдельный "менеджер задач"
-    llm_results = await run_llm_tasks(unprocessed_for_llm)
-    
+    # llm_results = await run_llm_tasks(unprocessed_for_llm)
+    llm_results = await run_llm_tasks_sequentially(unprocessed_for_llm) ## ДОБАВЛЕНО (для отладки)
+
     # ... (объединение результатов) ...
     for i, result_item in enumerate(llm_results):
         if result_item is not None:
@@ -96,6 +97,23 @@ async def run_llm_tasks(positions_to_process: list) -> list:
     logger.info("Все LLM-задачи завершены.")
     return results
 
+async def run_llm_tasks_sequentially(positions_to_process: list) -> list:
+    """
+    ПОСЛЕДОВАТЕЛЬНАЯ версия run_llm_tasks для отладки.
+    Обрабатывает задачи одну за другой.
+    """
+    results = []
+    for position in positions_to_process:
+        if position is not None:
+            position_as_string = json.dumps(position, ensure_ascii=False)
+            logger.info(f"--- Запускаем LLM-пайплайн для: {position_as_string[:100]}...")
+            result = await orchestrator_3in1.find_product(position_as_string)
+            results.append(result)
+        else:
+            results.append(None)
+    
+    logger.info("Все LLM-задачи завершены (последовательно).")
+    return results
 
 # =======================================================================
 # Точка входа для локальной отладки
