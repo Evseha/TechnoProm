@@ -12,11 +12,13 @@ class ResultFormatter:
         self.logger = logger
         self.db_handler = db_handler
 
-    def format_and_save_batch(self, results_with_kits: List[dict]) -> str:
+    def format_and_save_batch(self, results_with_kits: List[dict]) -> tuple[str, dict]:
         """
-        Принимает список результатов, собирает из них единый отчет и сохраняет его.
+        Принимает список результатов, собирает текстовый отчет, сохраняет его
+        и возвращает кортеж: (текстовый_отчет, json_данные).
         """
         self.logger.info("ResultFormatter. Начало пакетного форматирования итогового отчета...")
+
         full_report_buffer = []
         
         for i, result_item in enumerate(results_with_kits):
@@ -39,7 +41,10 @@ class ResultFormatter:
         self.db_handler.save_final_result(final_report_content)
         self.logger.info("ResultFormatter. Пакетное форматирование и сохранение завершено.")
 
-        return final_report_content
+        # Формируем JSON-объект с "полным фаршем"
+        json_output = {"results": results_with_kits}
+
+        return final_report_content, json_output
 
     def _format_one(self, final_data: Union[dict, list, None]) -> str:
         """
@@ -53,7 +58,7 @@ class ResultFormatter:
         """
 
         buffer = ["\n--- Позиция ---"]
-        kit_info = ""
+        ### kit_info = ""
         
         if final_data is None:
             # Случай 1: Позиция не обработана (например, ошибка в LLM)
@@ -61,7 +66,7 @@ class ResultFormatter:
 
         elif isinstance(final_data, dict):
             # Случай 2: Это словарь. Может быть от InitialHandler или FinalModel.
-            kit_info = final_data.get("информация_о_комплектации", "")
+            ### kit_info = final_data.get("информация_о_комплектации", "")
 
             if "артикул товара" in final_data:
                 # 2а: Это результат от InitialHandler или успешный единичный результат от LLM
@@ -82,6 +87,14 @@ class ResultFormatter:
                 buffer.append("Ошибка: Неизвестный формат финальных данных (словарь)")
                 self.logger.warning(f"Неизвестный формат словаря в ResultFormatter: {final_data}")
 
+            # ДОБАВЛЯЕМ ФОРМАТИРОВАНИЕ НОВОГО ПОЛЯ "комплектация"
+            kits = final_data.get("комплектация", [])
+            if kits:
+                buffer.append("\n--- Комплектация ---")
+                for kit in kits:
+                    buffer.append(f"Артикул: {kit['артикул_компонента']}, Кол-во: {kit['количество']}")
+                    buffer.append(f"  {kit['наименование_компонента']}")
+
         elif isinstance(final_data, list):
             # Случай 3: Это список от FinalModel (найдено несколько совпадений)
             buffer.append("Найдено несколько возможных совпадений:")
@@ -91,16 +104,19 @@ class ResultFormatter:
                     name = item.get("наименование товара", "N/A")
                     buffer.append(f"- {article} {name}")
             # Комплекты для списка пока не обрабатываются, это можно добавить позже
-            kit_info = final_data[0].get("информация_о_комплектации", "") if final_data else ""
-        
+            ### kit_info = final_data[0].get("информация_о_комплектации", "") if final_data else ""
+            if final_data and "комплектация" in final_data[0]:
+                 # Логика форматирования комплектов для списка (если понадобится в будущем)
+                 pass
+            
         else:
             # Случай 4: Совсем непредвиденный тип данных
             buffer.append("Ошибка: Неизвестный формат финальных данных (не None/dict/list)")
             self.logger.warning(f"Неизвестный тип данных в ResultFormatter: {type(final_data)}")
 
         # Добавляем информацию о комплектах (если она есть) и разделитель
-        if kit_info:
-            buffer.append(kit_info)
+        ### if kit_info:
+        ###     buffer.append(kit_info)
         buffer.append('-' * 15)
 
         # Собираем все в одну строку с переносами

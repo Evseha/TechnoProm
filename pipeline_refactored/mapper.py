@@ -39,7 +39,7 @@ result_formatter = ResultFormatter(config=config, logger=logger, db_handler=db_h
 # =======================================================================
 # ГЛАВНАЯ УПРАВЛЯЮЩАЯ ФУНКЦИЯ (API для Gradio)
 # =======================================================================
-async def process_request(filepath: str) -> str:
+async def process_request(filepath: str) -> tuple[str, dict]:
     """
     Полный цикл обработки одного файла заявки клиента.
     Это единственная функция, которую будет "видеть" и вызывать Gradio.
@@ -73,10 +73,10 @@ async def process_request(filepath: str) -> str:
     results_with_kits = kit_processor.process_batch(final_results)
 
     # 5. Форматирование отчета (Степановский Д.)
-    final_result = result_formatter.format_and_save_batch(results_with_kits)
+    text_report, json_data = result_formatter.format_and_save_batch(results_with_kits)
     
     logger.info("Обработка запроса завершена.")
-    return final_result
+    return  text_report, json_data
 
 # =======================================================================
 # Вспомогательная функция для инкапсуляции логики LLM-задач
@@ -126,7 +126,6 @@ async def run_llm_tasks_sequentially(positions_to_process: list) -> list:
 # Точка входа для локальной отладки
 # =======================================================================
 if __name__ == "__main__":
-    
     # Эта часть не будет вызываться из Gradio.
     # Она нужна только для того, чтобы запустить скрипт напрямую для теста.
     
@@ -135,7 +134,12 @@ if __name__ == "__main__":
 
     # 2. Запускаем основной асинхронный процесс
     try:
-        report = asyncio.run(process_request(test_file_path))
+        text_report, json_data = asyncio.run(process_request(test_file_path))
+        # Выводим в лог текстовый отчет
+        logger.info(f"--- ИТОГОВЫЙ ТЕКСТОВЫЙ ОТЧЕТ (для файла) ---\n{text_report}")
+
+        # Выводим в лог JSON-структуру
+        logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(json_data, ensure_ascii=False, indent=2)}")
 
     except Exception as e:
         logger.critical(f"Критическая ошибка при выполнении mapper.py: {e}", exc_info=True)
