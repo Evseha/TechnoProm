@@ -64,11 +64,21 @@ class FinalModel:
         final_output_json = {}
         success = False
 
+        # ДОБАВЛЯЕМ ЛОГИРОВАНИЕ ПЕРЕД ЦИКЛОМ, ЧТОБЫ ВИДЕТЬ, ЧТО ОТПРАВЛЯЕМ
+        self.logger.info(f"--- Промпт для FinalModel (Агент 3) ---")
+        self.logger.info(full_prompt)
+        self.logger.info(f"--- Конец промпта ---")
+
         for retry_attempt in range(self.MAX_RETRIES):
             try:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini...")
                 # Передаем готовый текст инструкции
                 final_output_raw = await self.gemini_processor.process_text_prompt(full_prompt, self.logger)
+
+                # ДОБАВЛЯЕМ ЛОГИРОВАНИЕ СЫРОГО ОТВЕТА
+                self.logger.info(f"--- Сырой ответ от FinalModel (Агент 3) ---")
+                self.logger.info(final_output_raw)
+                self.logger.info(f"--- Конец сырого ответа ---")
 
                 if final_output_raw:
                     try:
@@ -119,6 +129,14 @@ class FinalModel:
                         
                         json_string = clean_response[json_start : json_end + 1]
                         final_output_json = json.loads(json_string)
+
+                        # ДОБАВЛЯЕМ ЛОГИРОВАНИЕ УСПЕШНОГО РЕЗУЛЬТАТА
+                        self.logger.info("--- Успешно распарсенный JSON от FinalModel (Агент 3) ---")
+                        # Преобразуем в строку для красивого вывода в лог
+                        parsed_json_str = json.dumps(final_output_json, ensure_ascii=False, indent=2)
+                        self.logger.info(parsed_json_str)
+                        self.logger.info("--- Конец распарсенного JSON ---")
+
                         self.logger.info("Финальный вывод успешно сформирован и декодирован из JSON.")
                         success = True
                         break
