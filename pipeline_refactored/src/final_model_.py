@@ -22,7 +22,10 @@ class FinalModel:
         self.logger = logger
 
         # Получаем готовый текст инструкции из db
-        self.instructions_text = db['instruction_3'] ## ИЗМЕНЕНО
+        #self.instructions_text = db['instruction_3'] ## ИЗМЕНЕНО
+
+        # Путь к файлу с инструкциями для этой модели
+        self.instructions_file = 'instructions_model_3.txt'
 
         # Параметры повторных попыток
         self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES
@@ -31,11 +34,13 @@ class FinalModel:
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-            ### instructions_file=self.instructions_file,
+            instructions_file=self.instructions_file,
             model_name=self.config.GEMINI_MODEL_NAME,
-            generation_config=self.config.GEMINI_GENERATION_CONFIG
+            generation_config=self.config.GEMINI_GENERATION_CONFIG,
+            rate_limit_calls=self.config.GEMINI_RATE_LIMIT_CALLS, ## ИЗМЕНЕНО
+            rate_limit_period=self.config.GEMINI_RATE_LIMIT_PERIOD_SECONDS ## ИЗМЕНЕНО
+            #max_concurrent_requests=self.config.MAX_CONCURRENT_GEMINI_REQUESTS ## ИЗМЕНЕНО
         )
-
     async def generate_final_output(self, extracted_features: dict, filtered_DF: pd.DataFrame) -> dict:
         """
         Формирует окончательный вывод на основе извлеченных характеристик
@@ -62,8 +67,7 @@ class FinalModel:
             try:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini...")
                 # Передаем готовый текст инструкции
-                final_output_raw = await self.gemini_processor.process_text_prompt(
-                    full_prompt, self.instructions_text, self.logger)
+                final_output_raw = await self.gemini_processor.process_text_prompt(full_prompt, self.logger)
                 
                 if final_output_raw:
                     try:
@@ -138,7 +142,7 @@ class FinalModel:
                     ### self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
                     self.gemini_processor = GeminiSimpleTextProcessor(
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-                        ### instructions_file=self.instructions_file,
+                        instructions_file=self.instructions_file,
                         model_name=self.config.GEMINI_MODEL_NAME,
                         generation_config=self.config.GEMINI_GENERATION_CONFIG
                     )

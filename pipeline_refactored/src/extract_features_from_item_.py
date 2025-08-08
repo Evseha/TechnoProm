@@ -30,7 +30,10 @@ class ItemFeatureExtractor:
         self.logger = logger
 
         # Получаем готовый текст инструкции из db ## ИЗМЕНЕНО
-        self.instructions_text = db['instruction_2'] ## ИЗМЕНЕНО
+        # self.instructions_text = db['instruction_2'] ## ИЗМЕНЕНО
+
+        # Путь к файлу с инструкциями для модели
+        self.instructions_file = 'instructions_model_2.txt'
 
         # Параметры повторных попыток
         self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES # Используем MAX_BATCH_RETRIES из конфига
@@ -39,9 +42,12 @@ class ItemFeatureExtractor:
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-            ### instructions_file=self.instructions_file,
+            instructions_file=self.instructions_file,
             model_name=self.config.GEMINI_MODEL_NAME,
-            generation_config=self.config.GEMINI_GENERATION_CONFIG
+            generation_config=self.config.GEMINI_GENERATION_CONFIG,
+            rate_limit_calls=self.config.GEMINI_RATE_LIMIT_CALLS, ## ИЗМЕНЕНО
+            rate_limit_period=self.config.GEMINI_RATE_LIMIT_PERIOD_SECONDS ## ИЗМЕНЕНО
+            #max_concurrent_requests=self.config.MAX_CONCURRENT_GEMINI_REQUESTS ## ИЗМЕНЕНО
         )
 
     async def _validate_extracted_keys(self, extracted_dict: dict, expected_features: list[str]) -> bool:
@@ -94,7 +100,7 @@ class ItemFeatureExtractor:
             self.logger.info(f"Попытка API-запроса для извлечения характеристик {retry_attempt + 1}/{self.MAX_RETRIES}...")
             
             try:
-                gemini_response_raw = await self.gemini_processor.process_text_prompt(dynamic_prompt, self.instructions_text, self.logger)
+                gemini_response_raw = await self.gemini_processor.process_text_prompt(dynamic_prompt, self.logger)
                 
                 if gemini_response_raw:
                     try:
@@ -131,7 +137,7 @@ class ItemFeatureExtractor:
                     self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
                     self.gemini_processor = GeminiSimpleTextProcessor(
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-                        ### instructions_file=self.instructions_file,
+                        instructions_file=self.instructions_file,
                         model_name=self.config.GEMINI_MODEL_NAME,
                         generation_config=self.config.GEMINI_GENERATION_CONFIG
                     )

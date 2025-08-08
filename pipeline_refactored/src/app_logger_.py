@@ -1,4 +1,4 @@
-# src/app_logger.py
+# src/app_logger_.py
 
 import logging
 import datetime
@@ -39,18 +39,21 @@ class AppLogger:
             self.info("--- Возобновление обработки ---")
 
 
-    def info(self, message: str):
+    def info(self, message: str, **kwargs):
         """Логирует информационное сообщение."""
-        self.logger.info(message)
+        self.logger.info(message, **kwargs)
 
-    def warning(self, message: str):
+    def warning(self, message: str, **kwargs):
         """Логирует предупреждение."""
-        self.logger.warning(f"ПРЕДУПРЕЖДЕНИЕ: {message}")
+        formatted_message = f"ПРЕДУПРЕЖДЕНИЕ: {message}"
+        self.logger.warning(formatted_message, **kwargs)
 
-    def error(self, message: str):
+    def error(self, message: str, **kwargs):
         """Логирует сообщение об ошибке."""
-        self.logger.error(f"ОШИБКА: {message}")
+        formatted_message = f"ОШИБКА: {message}"
+        self.logger.error(formatted_message, **kwargs)
 
-    def critical(self, message: str):
+    def critical(self, message: str, **kwargs):
         """Логирует критическое сообщение."""
-        self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА: {message}")
+        formatted_message = f"КРИТИЧЕСКАЯ ОШИБКА: {message}"
+        self.logger.critical(formatted_message, **kwargs)

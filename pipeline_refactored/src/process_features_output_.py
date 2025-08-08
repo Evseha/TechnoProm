@@ -19,7 +19,7 @@ class DataProcessor:
     def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
         self.config = config
         self.logger = logger
-        self.df_full = db.get('full_db') ## ДОБАВЛЕНО
+        self.df_full = db.get('df_full') ## ДОБАВЛЕНО
 
 ###    def _load_json_to_dataframe(self, output_json_filepath: str) -> pd.DataFrame:
 ###        """Загружает данные из указанного JSON-файла в Pandas DataFrame."""

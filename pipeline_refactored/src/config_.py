@@ -1,4 +1,4 @@
-# src/config.py
+# src/config_.py
 
 class AppConfig:
     """
@@ -44,6 +44,12 @@ class AppConfig:
         # "top_k": 64,
         # "max_output_tokens": 8192,
     }
+    # Параметры лимитирования запросов к Gemini API
+    GEMINI_RATE_LIMIT_CALLS = 10 ## ДОБАВЛЕНО (10 запросов)
+    GEMINI_RATE_LIMIT_PERIOD_SECONDS = 60 ## ДОБАВЛЕНО (в течение 60 секунд = 1 минуты)
+
+    # Параметры LLM
+    MAX_CONCURRENT_GEMINI_REQUESTS = 5  # Максимальное количество одновременных запросов к Gemini API
 
     # Ожидаемые ключи (поля) в JSON-объектах, строго в соответствии с инструкциями
     EXPECTED_JSON_KEYS = {
