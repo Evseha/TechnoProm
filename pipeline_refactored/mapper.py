@@ -73,7 +73,7 @@ async def process_request(filepath: str) -> tuple[str, dict]:
     results_with_kits = kit_processor.process_batch(final_results)
 
     # 5. Форматирование отчета (Степановский Д.)
-    text_report, json_data = result_formatter.format_and_save_batch(results_with_kits)
+    text_report, json_data = result_formatter.format_and_save_batch(results_with_kits, dirty_positions)
     
     logger.info("Обработка запроса завершена.")
     return  text_report, json_data

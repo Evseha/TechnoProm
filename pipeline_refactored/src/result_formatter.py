@@ -1,6 +1,6 @@
 # result_formatter.py
 
-from typing import Union, List    
+from typing import Union, List, Tuple
 
 from .config_ import AppConfig
 from .app_logger_ import AppLogger
@@ -12,7 +12,7 @@ class ResultFormatter:
         self.logger = logger
         self.db_handler = db_handler
 
-    def format_and_save_batch(self, results_with_kits: List[dict]) -> tuple[str, dict]:
+    def format_and_save_batch(self, results_with_kits: List[dict], dirty_positions: List[dict]) -> Tuple[str, dict]:
         """
         Принимает список результатов, собирает текстовый отчет, сохраняет его
         и возвращает кортеж: (текстовый_отчет, json_данные).
@@ -42,8 +42,13 @@ class ResultFormatter:
         self.logger.info("ResultFormatter. Пакетное форматирование и сохранение завершено.")
 
         # Формируем JSON-объект с "полным фаршем"
-        json_output = {"results": results_with_kits}
-
+        combined_data = []
+        for original, processed in zip(dirty_positions, results_with_kits):
+            combined_data.append({
+                "original_input": original,
+                "processing_result": processed
+            })
+        json_output = {"results": combined_data}
         return final_report_content, json_output
 
     def _format_one(self, final_data: Union[dict, list, None]) -> str:
