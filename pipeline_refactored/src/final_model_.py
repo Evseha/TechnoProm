@@ -41,6 +41,7 @@ class FinalModel:
             rate_limit_period=self.config.GEMINI_RATE_LIMIT_PERIOD_SECONDS ## ИЗМЕНЕНО
             #max_concurrent_requests=self.config.MAX_CONCURRENT_GEMINI_REQUESTS ## ИЗМЕНЕНО
         )
+
     async def generate_final_output(self, extracted_features: dict, filtered_DF: pd.DataFrame) -> dict:
         """
         Формирует окончательный вывод на основе извлеченных характеристик
@@ -68,7 +69,7 @@ class FinalModel:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini...")
                 # Передаем готовый текст инструкции
                 final_output_raw = await self.gemini_processor.process_text_prompt(full_prompt, self.logger)
-                
+
                 if final_output_raw:
                     try:
                         clean_response = final_output_raw.strip()

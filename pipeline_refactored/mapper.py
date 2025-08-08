@@ -62,6 +62,13 @@ async def process_request(filepath: str) -> str:
         if result_item is not None:
             final_results[i] = result_item
 
+    # НОРМАЛИЗАЦИЯ РЕЗУЛЬТАТОВ ПЕРЕД KITPROCESSOR
+    for i, item in enumerate(final_results):
+        # Если результат от LLM - это список с одним словарем,
+        # извлекаем этот словарь, чтобы все результаты были одного типа.
+        if isinstance(item, list) and len(item) == 1 and isinstance(item[0], dict):
+            final_results[i] = item[0]
+
     # 4. Поиск комплектов (Степановский Д., Мазетова О.)
     results_with_kits = kit_processor.process_batch(final_results)
 
@@ -129,9 +136,6 @@ if __name__ == "__main__":
     # 2. Запускаем основной асинхронный процесс
     try:
         report = asyncio.run(process_request(test_file_path))
-        
-        # 3. Красиво печатаем результат для проверки
-        logger.info(f"--- ИТОГОВЫЙ ОТЧЕТ ---\n{json.dumps(report, indent=2, ensure_ascii=False)}")
 
     except Exception as e:
         logger.critical(f"Критическая ошибка при выполнении mapper.py: {e}", exc_info=True)
