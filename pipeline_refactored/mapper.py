@@ -55,7 +55,7 @@ async def process_request(filepath: str) -> tuple[str, dict]:
     # 3. Медленный LLM-поиск (Степановский Д.)
     # Эта сложная логика может быть спрятана в отдельный "менеджер задач"
     # llm_results = await run_llm_tasks(unprocessed_for_llm)
-    llm_results = await run_llm_tasks(unprocessed_for_llm) ## ДОБАВЛЕНО (для отладки)
+    llm_results = await run_llm_tasks_sequentially(unprocessed_for_llm) ## ДОБАВЛЕНО (для отладки)
 
     # ... (объединение результатов) ...
     for i, result_item in enumerate(llm_results):
