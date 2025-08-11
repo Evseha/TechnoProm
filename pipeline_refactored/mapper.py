@@ -12,13 +12,13 @@ import json
 from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
 from src.database_loader import DatabaseLoader        # Сервис загрузки данных (...)
-from src.file_extractor import FileExtractor          # Сервис предобработки файлов (Лесков Е.)
-from src.initial_handler_ import InitialHandler        # Сервис "быстрого" поиска (Егоров А.)
-from src.orchestrator_3in1 import Orchestrator3in1    # Наш "тяжелый" LLM-пайплайн (Степановский Д.)
+from src.file_extractor import FileExtractor          # Сервис предобработки файлов (Даньшова А., Лесков Е.)
+from src.initial_handler_ import InitialHandler       # Сервис "быстрого" поиска (Егоров А.)
+from src.orchestrator_3in1 import Orchestrator3in1    # Сервис "медленного" LLM-пайплайна "3-в-1" (Козлов А., Степановский Д.)
+from src.data_aggregator import DataAggregator        # Сервис объединения результатов "быстрого" и "медленного" поиска (Козлов А.)
 from src.kit_processor_ import KitProcessor           # Сервис поиска комплектов (Степановский Д., Мазетова О.)
 from src.result_formatter import ResultFormatter      # Сервис финального форматирования (Степановский Д.)
-from src.database_handler import DatabaseHandler
-
+from src.database_handler import DatabaseHandler      # Сервис низкоуровневых операций с временными файлами проекта (чтение и запись).
 
 # 2. Создаем базовые компоненты: Config и Logger
 config = AppConfig()
@@ -32,6 +32,7 @@ db = db_loader.load_all()
 file_extractor = FileExtractor(config=config, logger=logger, db=db)
 initial_handler = InitialHandler(config=config, logger=logger, db=db)
 orchestrator_3in1 = Orchestrator3in1(config=config, logger=logger, db=db)
+data_aggregator = DataAggregator()
 kit_processor = KitProcessor(config=config, logger=logger, db=db)
 db_handler = DatabaseHandler(config=config, logger=logger)
 result_formatter = ResultFormatter(config=config, logger=logger, db_handler=db_handler)
@@ -49,28 +50,18 @@ async def process_request(filepath: str) -> tuple[str, dict]:
     # 1. Извлечение позиций (Лесков Е.)
     dirty_positions = file_extractor.extract_positions(filepath)
     
-    # 2. Быстрый поиск (Егоров А.)
+    # 2. "Быстрый" поиск (Егоров А.)
     final_results, unprocessed_for_llm = initial_handler.check_similarity(dirty_positions)
     
-    # 3. Медленный LLM-поиск (Степановский Д.)
-    # Эта сложная логика может быть спрятана в отдельный "менеджер задач"
-    # llm_results = await run_llm_tasks(unprocessed_for_llm)
-    llm_results = await run_llm_tasks_sequentially(unprocessed_for_llm) ## ДОБАВЛЕНО (для отладки)
+    # 3. "Медленный" LLM-поиск (Степановский Д.)
+    llm_results = await run_llm_tasks(unprocessed_for_llm)
+    #llm_results = await run_llm_tasks_sequentially(unprocessed_for_llm)
 
-    # ... (объединение результатов) ...
-    for i, result_item in enumerate(llm_results):
-        if result_item is not None:
-            final_results[i] = result_item
-
-    # НОРМАЛИЗАЦИЯ РЕЗУЛЬТАТОВ ПЕРЕД KITPROCESSOR
-    for i, item in enumerate(final_results):
-        # Если результат от LLM - это список с одним словарем,
-        # извлекаем этот словарь, чтобы все результаты были одного типа.
-        if isinstance(item, list) and len(item) == 1 and isinstance(item[0], dict):
-            final_results[i] = item[0]
+    # 3.5. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
+    processed_results = data_aggregator.aggregate_and_normalize(final_results, llm_results)
 
     # 4. Поиск комплектов (Степановский Д., Мазетова О.)
-    results_with_kits = kit_processor.process_batch(final_results)
+    results_with_kits = kit_processor.process_batch(processed_results)
 
     # 5. Форматирование отчета (Степановский Д.)
     text_report, json_data = result_formatter.format_and_save_batch(results_with_kits, dirty_positions)
