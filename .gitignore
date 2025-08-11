@@ -13,7 +13,6 @@ venv_dsv/
 model_3_in_1/venv_3_in_1/
 venv_*/
 *.log
-*.json
 *.txt
 input (Копия).txt
 original.txt
