@@ -3,3 +3,4 @@ chardet
 openpyxl
 google-generativeai
 python-dotenv
+aiolimiter
