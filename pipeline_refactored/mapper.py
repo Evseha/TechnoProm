@@ -3,12 +3,8 @@
 import asyncio
 import pandas as pd
 import json
-### import sys
 
-#########################################################################
-# ИНИЦИАЛИЗАЦИЯ И "СБОРКА" ПРИЛОЖЕНИЯ
-#########################################################################
-# 1. Импортируем все необходимые сервисы
+# Импортируем все необходимые сервисы
 from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
 from src.database_loader import DatabaseLoader        # Сервис загрузки данных (...)
@@ -20,98 +16,100 @@ from src.kit_processor_ import KitProcessor           # Сервис поиск�
 from src.result_formatter import ResultFormatter      # Сервис финального форматирования (Степановский Д.)
 from src.database_handler import DatabaseHandler      # Сервис низкоуровневых операций с временными файлами проекта (чтение и запись).
 
-# 2. Создаем базовые компоненты: Config и Logger
-config = AppConfig()
-logger = AppLogger(config.LOG_FILE)
-
-# 3. Загрузка данных (инкапсулировано)
-db_loader = DatabaseLoader(config=config, logger=logger)
-db = db_loader.load_all()
-
-# 4. "Сборка" приложения: создаем экземпляры всех сервисов
-file_extractor = FileExtractor(config=config, logger=logger, db=db)
-initial_handler = InitialHandler(config=config, logger=logger, db=db)
-orchestrator_3in1 = Orchestrator3in1(config=config, logger=logger, db=db)
-data_aggregator = DataAggregator()
-kit_processor = KitProcessor(config=config, logger=logger, db=db)
-db_handler = DatabaseHandler(config=config, logger=logger)
-result_formatter = ResultFormatter(config=config, logger=logger, db_handler=db_handler)
-
-# =======================================================================
-# ГЛАВНАЯ УПРАВЛЯЮЩАЯ ФУНКЦИЯ (API для Gradio)
-# =======================================================================
-async def process_request(filepath: str) -> tuple[str, dict]:
+class Mapper:
     """
-    Полный цикл обработки одного файла заявки клиента.
-    Это единственная функция, которую будет "видеть" и вызывать Gradio.
+    Главный класс-оркестратор. Инициализирует все сервисы
+    и управляет полным циклом обработки заявки клиента в формате JSON.
     """
-    logger.info(f"Получен новый запрос на обработку файла: {filepath}")
+    def __init__(self):
+        # 1. Создаем базовые компоненты: Config и Logger
+        self.config = AppConfig()
+        self.logger = AppLogger(self.config.LOG_FILE)
 
-    # 1. Извлечение позиций (Лесков Е.)
-    dirty_positions = file_extractor.extract_positions(filepath)
-    
-    # 2. "Быстрый" поиск (Егоров А.)
-    final_results, unprocessed_for_llm = initial_handler.check_similarity(dirty_positions)
-    
-    # 3. "Медленный" LLM-поиск (Степановский Д.)
-    llm_results = await run_llm_tasks(unprocessed_for_llm)
-    #llm_results = await run_llm_tasks_sequentially(unprocessed_for_llm)
+        # 2. Загрузка данных (инкапсулировано)
+        db_loader = DatabaseLoader(config=self.config, logger=self.logger)
+        db = db_loader.load_all()
 
-    # 3.5. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
-    processed_results = data_aggregator.aggregate_and_normalize(final_results, llm_results)
+        # 3. "Сборка" приложения: создаем экземпляры всех сервисов
+        self.file_extractor = FileExtractor(config=self.config, logger=self.logger, db=db)
+        self.initial_handler = InitialHandler(config=self.config, logger=self.logger, db=db)
+        self.orchestrator_3in1 = Orchestrator3in1(config=self.config, logger=self.logger, db=db)
+        self.data_aggregator = DataAggregator()
+        self.kit_processor = KitProcessor(config=self.config, logger=self.logger, db=db)
+        self.db_handler = DatabaseHandler(config=self.config, logger=self.logger)
+        self.result_formatter = ResultFormatter(config=self.config, logger=self.logger, db_handler=self.db_handler)
 
-    # 4. Поиск комплектов (Степановский Д., Мазетова О.)
-    results_with_kits = kit_processor.process_batch(processed_results)
+    async def process_request(self, dirty_positions: list[dict]) -> tuple[str, list]:
+        """
+        Полный цикл обработки одного файла заявки клиента.
+        Это единственная функция, которую будет "видеть" и вызывать Gradio (mapper).
+        На входе: 
+            list(dict) - список позиций из PDF в формате JSON.
+        На выходе:
+            - str - найденные позиции в текстовом формате
+            - list(dict) - найденные позиции в json-формате
+        """
+        self.logger.info(f"Получена заявка клиента в формате JSON: {len(dirty_positions)} поз.")
 
-    # 5. Форматирование отчета (Степановский Д.)
-    text_report, json_data = result_formatter.format_and_save_batch(results_with_kits, dirty_positions)
-    
-    logger.info("Обработка запроса завершена.")
-    return  text_report, json_data
+        # 1. "Быстрый" поиск (Егоров А.)
+        final_results, unprocessed_for_llm = self.initial_handler.check_similarity(dirty_positions)
+        
+        # 2. "Медленный" LLM-поиск (Степановский Д.)
+        llm_results = await self._run_llm_tasks(unprocessed_for_llm)
+        ### llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
 
-# =======================================================================
-# Вспомогательная функция для инкапсуляции логики LLM-задач
-# =======================================================================
-async def run_llm_tasks(positions_to_process: list) -> list:
-    """
-    Принимает список необработанных позиций, запускает LLM-пайплайн
-    параллельно для непустых элементов и возвращает полный список результатов.
-    """
-    tasks = []
-    for position in positions_to_process:
-        if position is not None:                        # Создаем реальную задачу
-            # Преобразуем словарь в строку формата JSON для передачи в LLM-пайплайн
-            position_as_string = json.dumps(position, ensure_ascii=False)
+        # 3. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
+        processed_results = self.data_aggregator.aggregate_and_normalize(final_results, llm_results)
 
-            task = asyncio.create_task(orchestrator_3in1.find_product(position_as_string))
-        else:                # Для пустых мест создаем "пустую" корутину, которая мгновенно вернет None
-            task = asyncio.sleep(0, result=None)
-        tasks.append(task)
-            
-    if not tasks:
-        return []
+        # 4. Поиск комплектов (Степановский Д., Мазетова О.)
+        results_with_kits = self.kit_processor.process_batch(processed_results)
 
-    results = await asyncio.gather(*tasks)
-    logger.info("Все LLM-задачи завершены.")
-    return results
+        # 5. Форматирование отчета (Степановский Д.)
+        text_report, list_json = self.result_formatter.format_and_save_batch(results_with_kits, dirty_positions)
+        
+        self.logger.info("Обработка запроса завершена.")
+        return  text_report, list_json
 
-async def run_llm_tasks_sequentially(positions_to_process: list) -> list:
-    """
-    ПОСЛЕДОВАТЕЛЬНАЯ версия run_llm_tasks для отладки.
-    Обрабатывает задачи одну за другой.
-    """
-    results = []
-    for position in positions_to_process:
-        if position is not None:
-            position_as_string = json.dumps(position, ensure_ascii=False)
-            logger.info(f"--- Запускаем LLM-пайплайн для: {position_as_string[:100]}...")
-            result = await orchestrator_3in1.find_product(position_as_string)
-            results.append(result)
-        else:
-            results.append(None)
-    
-    logger.info("Все LLM-задачи завершены (последовательно).")
-    return results
+    async def _run_llm_tasks(self, positions_to_process: list) -> list:
+        """
+        Принимает список необработанных позиций, запускает LLM-пайплайн
+        параллельно для непустых элементов и возвращает полный список результатов.
+        """
+        tasks = []
+        for position in positions_to_process:
+            if position is not None:                        # Создаем реальную задачу
+                # Преобразуем словарь в строку формата JSON для передачи в LLM-пайплайн
+                position_as_string = json.dumps(position, ensure_ascii=False)
+
+                task = asyncio.create_task(self.orchestrator_3in1.find_product(position_as_string))
+            else:                # Для пустых мест создаем "пустую" корутину, которая мгновенно вернет None
+                task = asyncio.sleep(0, result=None)
+            tasks.append(task)
+                
+        if not tasks:
+            return []
+
+        results = await asyncio.gather(*tasks)
+        self.logger.info("Все LLM-задачи завершены.")
+        return results
+
+    async def _run_llm_tasks_sequentially(self, positions_to_process: list) -> list:
+        """
+        ПОСЛЕДОВАТЕЛЬНАЯ версия run_llm_tasks для отладки.
+        Обрабатывает задачи одну за другой.
+        """
+        results = []
+        for position in positions_to_process:
+            if position is not None:
+                position_as_string = json.dumps(position, ensure_ascii=False)
+                self.logger.info(f"--- Запускаем LLM-пайплайн для: {position_as_string[:100]}...")
+                result = await self.orchestrator_3in1.find_product(position_as_string)
+                results.append(result)
+            else:
+                results.append(None)
+        
+        self.logger.info("Все LLM-задачи завершены (последовательно).")
+        return results
 
 # =======================================================================
 # Точка входа для локальной отладки
@@ -119,18 +117,22 @@ async def run_llm_tasks_sequentially(positions_to_process: list) -> list:
 if __name__ == "__main__":
     # Эта часть не будет вызываться из Gradio.
     # Она нужна только для того, чтобы запустить скрипт напрямую для теста.
+    mapper_instance = Mapper()
     
     # 1. Получаем путь к тестовому файлу (например, из конфига)
-    test_file_path = config.PROCESSING_INPUT_FILE
+    test_file_path = mapper_instance.config.PROCESSING_INPUT_FILE
 
     # 2. Запускаем основной асинхронный процесс
     try:
-        text_report, json_data = asyncio.run(process_request(test_file_path))
+        ### Извлечение позиций (Лесков Е.)
+        dirty_positions = mapper_instance.file_extractor.extract_positions(test_file_path)
+
+        text_report, list_json = asyncio.run(mapper_instance.process_request(dirty_positions))
         # Выводим в лог текстовый отчет
-        logger.info(f"--- ИТОГОВЫЙ ТЕКСТОВЫЙ ОТЧЕТ (для файла) ---\n{text_report}")
+        mapper_instance.logger.info(f"--- ИТОГОВЫЙ ТЕКСТОВЫЙ ОТЧЕТ (для файла) ---\n{text_report}")
 
         # Выводим в лог JSON-структуру
-        logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(json_data, ensure_ascii=False, indent=2)}")
+        mapper_instance.logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(list_json, ensure_ascii=False, indent=2)}")
 
     except Exception as e:
-        logger.critical(f"Критическая ошибка при выполнении mapper.py: {e}", exc_info=True)
+        mapper_instance.logger.critical(f"Критическая ошибка при выполнении mapper.py: {e}", exc_info=True)
