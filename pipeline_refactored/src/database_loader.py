@@ -7,6 +7,16 @@ from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
 
 class DatabaseLoader():
+    """
+    Сервис для единовременной предзагрузки всех статичных данных.
+    
+    Инкапсулирует логику чтения всех необходимых файлов (БД товаров,
+    комплекты, таблицы сопоставлений) при старте приложения.
+    
+    Результатом работы является единый словарь `db`, который передается
+    в другие сервисы, обеспечивая им доступ к данным без повторного
+    обращения к диску.
+    """
     def __init__(self, config: AppConfig, logger: AppLogger):
         self.config = config
         self.logger = logger

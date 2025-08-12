@@ -19,8 +19,11 @@ class KitProcessor:
 
     def process_batch(self, final_results: list[Dict]) -> List[Dict]:
         """
-        Принимает на вход список результатов, для каждого ищет комплект
-        и добавляет информацию о комплекте в виде готовой строки в словарь результата.
+        Дополняет пакет обработанных позиций информацией о комплектации.
+        
+        Для каждого товара в списке находит его артикул и ищет соответствующий
+        ему комплект. Результат добавляется в словарь товара под ключом 'комплектация'
+        в виде структурированного списка словарей.
         """
         self.logger.info(f"Запущена пакетная обработка комплектов для {len(final_results)} позиций.")
 
@@ -29,17 +32,14 @@ class KitProcessor:
             if result_item and isinstance(result_item, dict):
                 article = result_item.get("артикул товара")
                 
-                ### kit_info_string = "" # Инициализируем пустой строкой на случай, если артикула нет
-                kit_info_list = [] ## ДОБАВЛЕНО
+                kit_info_list = []
                 if article: #  Проверка на наличие артикула
                     # Вызываем рабочий метод, который вернет нам готовую строку
-                    ### kit_info_string = self.process_kit_by_article(article)
-                    kit_info_list = self.process_kit_by_article(article) ## ДОБАВЛЕНО
+                    kit_info_list = self.process_kit_by_article(article)
                 
                 # Копируем исходный результат и добавляем в него новый ключ со строкой комплектации
                 new_result_item = result_item.copy()
-                ### new_result_item['информация_о_комплектации'] = kit_info_string
-                new_result_item['комплектация'] = kit_info_list ## ДОБАВЛЕНО
+                new_result_item['комплектация'] = kit_info_list
                 results_with_kits.append(new_result_item)
             else:
                 # Если исходный элемент был None или не словарь, просто добавляем его как есть
@@ -62,11 +62,9 @@ class KitProcessor:
         """
         if not target_article or target_article.lower() == "n/a":
             self.logger.warning("Получен пустой или 'N/A' артикул для обработки комплектации. Пропускаем.")
-            ### return "\n--- Информация о комплектации ---\nАртикул для комплектации не предоставлен.\n"
-            return [] ## ДОБАВЛЕНО: Возвращаем пустой список
+            return []
         
         self.logger.info(f"Начинаем обработку комплектации для артикула: '{target_article}'")
-        ### output_buffer = []
 
         found_item = None
         for item in self.kits_data:
@@ -74,15 +72,9 @@ class KitProcessor:
                 found_item = item
                 break
 
-        #output_buffer.append("\n--- Информация о комплектации ---\n")
-
         kit_components = [] ## ДОБАВЛЕНО
         if found_item:
             self.logger.info(f"Элемент с Артикулом '{target_article}' найден в базе комплектов.")
-            ### main_item_name = found_item.get('Наименование', 'Наименование не найдено')
-            ### output_buffer.append(f"Наименование изделия: {main_item_name}\n")
-            ### output_buffer.append("\n--- Комплектация ---\n")
-            ### print("")
 
             if 'Комплектация' in found_item and found_item['Комплектация']:
                 for i, component in enumerate(found_item['Комплектация']):
@@ -90,24 +82,16 @@ class KitProcessor:
                         component_article = component[0]
                         quantity = component[1]
                         component_name = self.article_to_name_map.get(component_article, "Наименование не найдено")
-                        kit_components.append({ ## ДОБАВЛЕНО
+                        kit_components.append({
                             "артикул_компонента": component_article,
                             "наименование_компонента": component_name,
                             "количество": quantity
                         })
-                        ### output_buffer.append(f"Артикул комплекта {i + 1}: {component_article}\n")
-                        ### output_buffer.append(f"Наименование {i + 1}: {component_name}\n")
-                        ### output_buffer.append(f"Количество: {quantity}\n")
-                        ### output_buffer.append("\n")
                     else:
                         self.logger.warning(f"Предупреждение: Некорректный формат элемента комплектации: {component}")
-                        ### output_buffer.append(f"Предупреждение: Некорректный формат элемента комплектации: {component}\n")
             else:
                 self.logger.info("Графа 'Комплектация' отсутствует или пуста для данного элемента.")
-                ### output_buffer.append("Графа 'Комплектация' отсутствует или пуста для данного элемента.\n")
         else:
             self.logger.info(f"Элемент с Артикулом '{target_article}' не найден в базе комплектов.\n")
-            ### output_buffer.append(f"Элемент с Артикулом '{target_article}' не найден в базе комплектов.\n")
         
-        ###return "".join(output_buffer)
-        return kit_components ## ДОБАВЛЕНО
+        return kit_components

@@ -21,7 +21,7 @@ class GeminiSimpleTextProcessor:
                  instructions_file: str,
                  model_name: str,
                  generation_config: dict,
-                 rate_limit_calls: int = 10, ## ИЗМЕНЕНО (новый параметр для числа запросов)
+                 rate_limit_calls: int = 3, ## ИЗМЕНЕНО (новый параметр для числа запросов)
                  rate_limit_period: int = 60): ## ИЗМЕНЕНО (новый параметр для периода в секундах)
                 #max_concurrent_requests: int = 5): ## ДОБАВЛЕНО (новый параметр)
         self.api_key_env_var = api_key_env_var

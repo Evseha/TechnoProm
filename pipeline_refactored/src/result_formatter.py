@@ -7,12 +7,22 @@ from .app_logger_ import AppLogger
 from .database_handler import DatabaseHandler
 
 class ResultFormatter:
+    """
+    Сервис для финального форматирования результатов обработки.
+    
+    Отвечает за преобразование внутреннего представления данных в два
+    конечных формата:
+    1. Человекочитаемый текстовый отчет.
+    2. Структурированный JSON-объект для передачи через API.
+    
+    Также управляет сохранением текстового отчета в файл.
+    """
     def __init__(self, config: AppConfig, logger: AppLogger, db_handler: DatabaseHandler):
         self.config = config
         self.logger = logger
         self.db_handler = db_handler
 
-    def format_and_save_batch(self, results_with_kits: List[dict], dirty_positions: List[dict]) -> Tuple[str, dict]:
+    def format_and_save_batch(self, results_with_kits: List[dict], dirty_positions: List[dict]) -> Tuple[str, List]:
         """
         Принимает список результатов, собирает текстовый отчет, сохраняет его
         и возвращает кортеж: (текстовый_отчет, json_данные).
@@ -48,8 +58,9 @@ class ResultFormatter:
                 "original_input": original,
                 "processing_result": processed
             })
-        json_output = {"results": combined_data}
-        return final_report_content, json_output
+        ### json_output = {"results": combined_data}
+        ### return final_report_content, json_output
+        return final_report_content, combined_data
 
     def _format_one(self, final_data: Union[dict, list, None]) -> str:
         """
@@ -120,48 +131,7 @@ class ResultFormatter:
             self.logger.warning(f"Неизвестный тип данных в ResultFormatter: {type(final_data)}")
 
         # Добавляем информацию о комплектах (если она есть) и разделитель
-        ### if kit_info:
-        ###     buffer.append(kit_info)
         buffer.append('-' * 15)
 
         # Собираем все в одну строку с переносами
         return "\n".join(buffer) + "\n"
-
-
-
-
-
-
-###         main_output_line = ""
-###         kit_info_output = "" # Инициализируем пустой строкой
-### 
-###         # Обрабатываем случай, когда для позиции не нашлось решения (например, из-за ошибки в LLM)
-###         if final_data is None:
-###             main_output_line = "Ошибка: Результат для данной позиции отсутствует.\n"
-### 
-### 
-### 
-### 
-###         # Случай 1: когда результат УЖЕ содержит информацию о комплектации
-###         elif isinstance(final_data, dict) and "информация_о_комплектации" in final_data:
-###             article = final_data.get("артикул товара", "N/A")
-###             product_name = final_data.get("наименование товара", "N/A")
-###             main_output_line = f"{article} {product_name}\n"
-###             kit_info_output = final_data.get("информация_о_комплектации", "")
-### 
-###         # Случай 2: когда результат это объект с сообщением "Извините, но совпадений..."
-###         elif isinstance(final_data, dict) and "message" in final_data:
-###             if final_data["message"] == "Извините, но совпадений с Вашим запросом не найдено.":
-###                 main_output_line = final_data["message"] + "\n"
-###             else:
-###                 main_output_line = f"Ошибка: Неизвестное сообщение в финальных данных: {final_data['message']}\n"
-### 
-###         # Этот блок теперь обрабатывает все остальные (неожиданные) случаи
-###         else:
-###             if not (isinstance(final_data, dict) and ("информация_о_комплектации" in final_data or "message" in final_data)) and final_data is not None:
-###                 self.logger.warning(f"Получен неожиданный формат данных: {final_data}")
-###             main_output_line = "Ошибка: Неизвестный формат финальных данных\n"
-### 
-###         # Формируем итоговую строку для ОДНОЙ позиции
-###         position_report = f"\n--- Позиция ---\n{main_output_line}{kit_info_output}{'-' * 15}\n"
-###         return position_report

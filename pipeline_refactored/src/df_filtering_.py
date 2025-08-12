@@ -3,7 +3,6 @@
 import re
 import ast
 import math
-import json
 import pandas as pd
 from typing import Dict, List, Tuple, Any, Optional
 
@@ -12,13 +11,21 @@ from .app_logger_ import AppLogger
 from .utils import Utils
 
 class DataFrameFiltering ():    
+    """
+    Сервис, отвечающий за динамическую фильтрацию DataFrame с товарами.
+    
+    Инкапсулирует сложную логику сопоставления извлеченных LLM-моделью
+    характеристик (числа, диапазоны, списки) со значениями в базе данных.
+    Учитывает допуски (tolerance) для числовых значений и выполняет
+    вспомогательную обработку данных.
+    """
     def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
         self.config = config
         self.logger = logger
         
-        self.tolerance_data = self.config.measurement_tolerance
-        self.ignore_list = self.config.ignore_list_FILTERED_BD_BY_JSON
-        self.not_ignore_range_tolerance = self.config.not_ignore_range_tolerance
+        self.tolerance_data = self.config.MEASUREMENT_TOLERANCE
+        self.ignore_list = self.config.IGNORE_LIST_FILTERED_BD_BY_JSON
+        self.not_ignore_range_tolerance = self.config.NOT_IGNORE_RANGE_TOLERANCE
 
     def extract(self, df_filtered:pd.DataFrame, features_data:Dict) -> Tuple[Dict, pd.DataFrame]:
         """
@@ -483,21 +490,3 @@ class DataFrameFiltering ():
                 cols_to_drop.append(col)
 
         return df_type.drop(columns=cols_to_drop)
-    
-###    def _is_column_empty_like(self, df: pd.DataFrame, column_name: str) -> bool:
-###        """
-###        Проверяет, является ли столбец "псевдопустым", т.е. содержит
-###        только NaN, None, пустые строки или строки 'null'/'nan'/'none'.
-###        """
-###        if column_name not in df.columns:
-###            return True # Если столбца нет, считаем его пустым
-###
-###        series = df[column_name]
-###        series_str = series.astype(str).str.strip().str.lower()
-###        
-###        is_empty_like = (
-###            series_str.isin(['', 'null', 'nan', 'none']) | 
-###            series.isna()
-###        )
-###        
-###        return is_empty_like.all()

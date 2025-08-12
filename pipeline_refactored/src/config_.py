@@ -74,9 +74,9 @@ class AppConfig:
         "прочие характеристики"
     }
 
-    not_ignore_range_tolerance = True,  ## добавлять допуск к четким границам указанным в условии
+    NOT_IGNORE_RANGE_TOLERANCE = True,  ## добавлять допуск к четким границам указанным в условии
         
-    ignore_list_FILTERED_BD_BY_JSON = [
+    IGNORE_LIST_FILTERED_BD_BY_JSON = [
         #'длина',
         'единицы измерения',
         'артикул товара',
@@ -87,9 +87,13 @@ class AppConfig:
         'применимость / совместимость',
         'прочие характеристики']    ## список характеристик, которые не влияют на фильтрацию ДФ
 
-    measurement_tolerance = {
+    MEASUREMENT_TOLERANCE = {
         "длина": 50,
         "ширина": 10,
         "высота": 10,
         "толщина": 0.25
     }
+    # класс InitialHandler
+    ART_CONCURENT_COL = 'Артикул конкурента'
+    ART_OSTEC_COL = 'Артикул OSTEC'
+    NAME_OSTEC_COL = 'Наименование OSTEC новое'

@@ -15,6 +15,9 @@ class InitialHandler:
         self.config = config
         self.logger = logger
         self.matching_df = db['matching_df']
+        self.art_concurent_col = config.ART_CONCURENT_COL
+        self.art_ostec_col = config.ART_OSTEC_COL
+        self.name_ostec_col = config.NAME_OSTEC_COL
 
     def check_similarity(self, dirty_positions: list[dict]) -> Tuple[list, list]:
         """
@@ -42,7 +45,7 @@ class InitialHandler:
         unprocessed_for_llm: List[Optional[dict]] = [None] * len(dirty_positions)
 
         # Создаем множество (set) из всех артикулов конкурентов для ОЧЕНЬ быстрого поиска
-        matching_partnumbers = set(self.matching_df['Артикул конкурента'].dropna().unique())
+        matching_partnumbers = set(self.matching_df[self.art_concurent_col].dropna().unique())
 
         for i, position in enumerate(dirty_positions):
             # Используем .get() для безопасного извлечения, на случай если ключа 'код' нет
@@ -53,12 +56,12 @@ class InitialHandler:
             # Проверяем, есть ли артикул и находится ли он в нашем множестве артикулов
             if partnumber and partnumber in matching_partnumbers:
                 # ВЕТКА: СОВПАДЕНИЕ НАЙДЕНО. Находим соответствующую строку в DataFrame.
-                match_row = self.matching_df.loc[self.matching_df['Артикул конкурента'] == partnumber]
+                match_row = self.matching_df.loc[self.matching_df[self.art_concurent_col] == partnumber]
                 
                 # Формируем результат в виде словаря
                 found_product = {
-                    "артикул товара": match_row['Артикул OSTEC'].iloc[0],
-                    "наименование товара": match_row['Наименование OSTEC новое'].iloc[0],
+                    "артикул товара": match_row[self.art_ostec_col].iloc[0],
+                    "наименование товара": match_row[self.name_ostec_col].iloc[0],
                     "количество": quantity,
                     "единицы измерения": units
                 }

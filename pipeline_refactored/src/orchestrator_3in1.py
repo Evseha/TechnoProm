@@ -2,7 +2,6 @@
 
 import asyncio
 import pandas as pd
-from typing import Union, List, Optional, Dict # Добавлено для типизации
 
 # Импорт необходимых классов
 from .config_ import AppConfig
@@ -14,7 +13,6 @@ from .process_features_output_ import DataProcessor
 from .extract_features_from_item_ import ItemFeatureExtractor, FeatureExtractionError
 from .final_model_ import FinalModel
 from .df_filtering_ import DataFrameFiltering
-from .database_handler import EmptyFileError # ДОБАВЛЕНО
 
 class Orchestrator3in1:
     """
@@ -78,14 +76,7 @@ class Orchestrator3in1:
             # Вместо сохранения на диск, получаем данные пока для постобработки
             final_output_data = final_output
 
-###        except FileNotFoundError as e:
-###            self.logger.critical(f"Критическая ошибка: Необходимый файл не найден: {e}")
-###            final_output_data = {"error": f"Critical file not found: {e}", "message": f"Ошибка: Отсутствует критический файл: {e}"}
-###        
-###        except EmptyFileError as e:             ## ДОБАВЛЕНО
-###            final_output_data = {"error": "Input text is empty.", "message": "Ошибка: Входной текст пуст."}
-
-        except FeatureExtractionError as e:     ## ДОБАВЛЕНО
+        except FeatureExtractionError as e:
             self.logger.critical(f"Критическая ошибка при извлечении характеристик: {e}")
             final_output_data = {"error": "Feature extraction failed", "message": f"Ошибка при извлечении характеристик: {e}"}
            
@@ -93,18 +84,4 @@ class Orchestrator3in1:
             self.logger.critical(f"Критическая непредвиденная ошибка в LLM-пайплайне для позиции '{input_text[:70]}...': {e}", exc_info=True) ###= ИЗМЕНЕНО.
             final_output_data = {"error": f"Unexpected critical error in pipeline: {e}", "message": f"Ошибка: Непредвиденная критическая ошибка: {e}"}
         
-        return final_output_data ## ИЗМЕНЕНО
-    
-        ### finally:
-        ###     # Шаг 7: Постобработка и сохранение в result.txt
-        ###     # Этот шаг будет выполнен в любом случае, если final_output_data_for_postprocessing установлен
-        ###     if final_output_data_for_postprocessing is not None:
-        ###         self.result_formatter.format_and_save(final_output_data_for_postprocessing)
-        ###     else:
-        ###         self.logger.warning("Не удалось получить данные для постобработки финального вывода.")
-        ###     
-        ###     self.logger.info("--- Завершено выполнение конвейера оркестратора ---")
-
-### if __name__ == "__main__":
-###     orchestrator = Orchestrator3in1()
-###     asyncio.run(orchestrator.find_product())
+        return final_output_data
