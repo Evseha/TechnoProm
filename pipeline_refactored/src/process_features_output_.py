@@ -1,4 +1,4 @@
-# process_features_output.py - Класс для обработки данных из JSON-файла, фильтрации по типу товара
+# process_features_output_.py - Класс для обработки данных из JSON-файла, фильтрации по типу товара
 
 import pandas as pd
 

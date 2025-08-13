@@ -46,8 +46,8 @@ class DataFrameFiltering ():
 
             # Сортируем в характеристиках линейные размеры: Д*Ш*В по убыванию.
             sorted_features_data = self._check_gabarites_in_json(features_data)
-
-            print("\nИзвлеченные характеристики и их значения:")
+            
+            self.logger.info("DataFrameFiltering: Извлеченные характеристики и их значения:")
             for characteristic, value in sorted_features_data.items():
                 # Если характеристика в игнорируемых в config.yaml, пропускаем
                 if characteristic in self.ignore_list:
@@ -56,7 +56,7 @@ class DataFrameFiltering ():
                 if value in [None, 'null']:
                     continue
 
-                print(f"- {characteristic}: {value}")
+                self.logger.info(f"DataFrameFiltering: - {characteristic}: {value}")
                 display_columns = ['артикул товара', characteristic]
 
 
@@ -70,14 +70,17 @@ class DataFrameFiltering ():
                 new_df = self._filter_by_range(filtered_df, characteristic, value, tolerance)
 
                 if len(new_df) == 0:
-                    print(f"По [{characteristic}] пусто. Игнорируем фильтрацию.")
+                    self.logger.info(f"DataFrameFiltering: По [{characteristic}] пусто. Игнорируем фильтрацию.")
+
                     ###############################################################
                     # Блок для теста пропуска значений.
                     ###############################################################
-                    print(f"{'-' * 40}")
+                    self.logger.info(f"DataFrameFiltering: {'-' * 40}")
                     existing_columns_before = [col for col in display_columns if col in filtered_df.columns]
-                    print(f"До фильтрации по [{characteristic}] == [{value}] было {len(filtered_df)} строк.")
+                    self.logger.info(f"DataFrameFiltering: До фильтрации по [{characteristic}] == [{value}] было {len(filtered_df)} строк.")
+
                     print(filtered_df[existing_columns_before])
+                    self.logger.info(f"DataFrameFiltering: {filtered_df[existing_columns_before]}")
 
                     existing_columns_after = [col for col in display_columns if col in new_df.columns]
                     print(f"По [{characteristic}] == [{value}] отфильтровалось до {len(new_df)} строк.")

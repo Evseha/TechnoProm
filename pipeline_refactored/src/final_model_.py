@@ -73,7 +73,8 @@ class FinalModel:
             try:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini...")
                 # Передаем готовый текст инструкции
-                final_output_raw = await self.gemini_processor.process_text_prompt(full_prompt, self.logger)
+                agent = "======================== Агент 1 =========================="
+                final_output_raw = await self.gemini_processor.process_text_prompt(agent, full_prompt, self.logger)
 
                 # ДОБАВЛЯЕМ ЛОГИРОВАНИЕ СЫРОГО ОТВЕТА
                 self.logger.info(f"--- Сырой ответ от FinalModel (Агент 3) ---")

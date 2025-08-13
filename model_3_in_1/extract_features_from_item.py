@@ -93,7 +93,8 @@ class ItemFeatureExtractor:
             self.logger.info(f"Попытка API-запроса для извлечения характеристик {retry_attempt + 1}/{self.MAX_RETRIES}...")
             
             try:
-                gemini_response_raw = await self.gemini_processor.process_text_prompt(dynamic_prompt, self.logger)
+                agent = "======================== Агент 2 =========================="
+                gemini_response_raw = await self.gemini_processor.process_text_prompt(agent, dynamic_prompt, self.logger)
                 
                 if gemini_response_raw:
                     try:

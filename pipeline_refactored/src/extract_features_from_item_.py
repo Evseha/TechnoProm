@@ -1,4 +1,4 @@
-# src/extract_features_from_item.py - [АГЕНТ 2] Класс для извлечения характеристик товара из текстовых данных
+# src/extract_features_from_item_.py - [АГЕНТ 2] Класс для извлечения характеристик товара из текстовых данных
 
 import asyncio
 import os
@@ -86,29 +86,30 @@ class ItemFeatureExtractor:
 
         # Формируем динамический промпт для Gemini
         features_str = ', '.join([f'"{f}"' for f in list_of_features])
+###        dynamic_prompt = (
+###            f"Извлеки следующие характеристики из предоставленного текста. "
+###            f"Ответ должен быть строго в формате JSON, где ключи - это названия характеристик, "
+###            f"а значения - их извлеченные данные. Если характеристика не найдена в тексте, "
+###            f"укажи ее значение как `null`. "
+###            f"Характеристики для извлечения: [{features_str}]."
+###            f"\n\nТекст для анализа:\n{input_text}"
+###        )
         dynamic_prompt = (
             f"Извлеки следующие характеристики из предоставленного текста. "
             f"Ответ должен быть строго в формате JSON, где ключи - это названия характеристик, "
             f"а значения - их извлеченные данные. Если характеристика не найдена в тексте, "
             f"укажи ее значение как `null`. "
             f"Характеристики для извлечения: [{features_str}]."
-            f"\n\nТекст для анализа:\n{input_text}"
+            f"\n\nТекст для анализа:\n\"{input_text}\""
         )
-###         dynamic_prompt = (
-###             f"Извлеки следующие характеристики из предоставленного текста. "
-###             f"Ответ должен быть строго в формате JSON, где ключи - это названия характеристик, "
-###             f"а значения - их извлеченные данные. Если характеристика не найдена в тексте, "
-###             f"укажи ее значение как `null`. "
-###             f"Характеристики для извлечения: [{features_str}]."
-###             f"\n\nТекст для анализа:\n\"{input_text}\""
-###         )
 
         success = False
         for retry_attempt in range(self.MAX_RETRIES):
             self.logger.info(f"Попытка API-запроса для извлечения характеристик {retry_attempt + 1}/{self.MAX_RETRIES}...")
             
             try:
-                gemini_response_raw = await self.gemini_processor.process_text_prompt(dynamic_prompt, self.logger)
+                agent = "======================== Агент 2 =========================="
+                gemini_response_raw = await self.gemini_processor.process_text_prompt(agent, dynamic_prompt, self.logger)
                 
                 if gemini_response_raw:
                     try:
@@ -147,7 +148,10 @@ class ItemFeatureExtractor:
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
                         instructions_file=self.instructions_file,
                         model_name=self.config.GEMINI_MODEL_NAME,
-                        generation_config=self.config.GEMINI_GENERATION_CONFIG
+                        generation_config=self.config.GEMINI_GENERATION_CONFIG,
+                        rate_limit_calls=self.config.GEMINI_RATE_LIMIT_CALLS, ## ИЗМЕНЕНО
+                        rate_limit_period=self.config.GEMINI_RATE_LIMIT_PERIOD_SECONDS ## ИЗМЕНЕНО
+
                     )
                 if retry_attempt < self.MAX_RETRIES - 1:
                     await asyncio.sleep(self.RETRY_DELAY_SECONDS)

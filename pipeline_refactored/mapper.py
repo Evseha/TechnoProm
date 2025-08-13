@@ -56,7 +56,7 @@ class Mapper:
         
         # 2. "Медленный" LLM-поиск (Степановский Д.)
         llm_results = await self._run_llm_tasks(unprocessed_for_llm)
-        ### llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
+        ###llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
 
         # 3. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
         processed_results = self.data_aggregator.aggregate_and_normalize(final_results, llm_results)
@@ -132,7 +132,7 @@ if __name__ == "__main__":
         mapper_instance.logger.info(f"--- ИТОГОВЫЙ ТЕКСТОВЫЙ ОТЧЕТ (для файла) ---\n{text_report}")
 
         # Выводим в лог JSON-структуру
-        mapper_instance.logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(list_json, ensure_ascii=False, indent=2)}")
+        ### mapper_instance.logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(list_json, ensure_ascii=False, indent=2)}")
 
     except Exception as e:
         mapper_instance.logger.critical(f"Критическая ошибка при выполнении mapper.py: {e}", exc_info=True)

@@ -61,7 +61,8 @@ class FinalModel:
         for retry_attempt in range(self.MAX_RETRIES):
             try:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Отправляем запрос в Gemini для формирования финального вывода. Длина промпта: {len(full_prompt)} символов.")
-                final_output_raw = await self.gemini_processor.process_text_prompt(full_prompt, self.logger)
+                agent = "======================== Агент 3 =========================="
+                final_output_raw = await self.gemini_processor.process_text_prompt(agent, full_prompt, self.logger)
 
                 if final_output_raw:
                     try:

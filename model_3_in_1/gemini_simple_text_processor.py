@@ -32,7 +32,7 @@ class GeminiSimpleTextProcessor:
         genai.configure(api_key=api_key)
         self.model = genai.GenerativeModel(self.model_name)
 
-    async def process_text_prompt(self, text_prompt: str, logger) -> str:
+    async def process_text_prompt(self, agent, text_prompt: str, logger) -> str:
         """
         Отправляет текстовый промпт модели Gemini и возвращает очищенный строковый результат.
 
@@ -46,6 +46,7 @@ class GeminiSimpleTextProcessor:
         try:
             # Читаем инструкции для модели
             if not os.path.exists(self.instructions_file):
+                logger.error(f"agent")
                 logger.error(f"Файл инструкций '{self.instructions_file}' не найден.")
                 return ""
 
@@ -55,6 +56,8 @@ class GeminiSimpleTextProcessor:
             # Создаем историю чата: сначала инструкции, затем пользовательский промпт
             # Включаем инструкции прямо в промпт.
             full_prompt = f"{instructions}\n\nInput: {text_prompt}\nOutput:"
+            logger.info(f"{agent}")
+            logger.info(full_prompt)
 
             # Отправляем запрос модели
             response = await self.model.generate_content_async(

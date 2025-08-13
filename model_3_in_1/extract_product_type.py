@@ -54,7 +54,8 @@ class ProductTypeExtractor:
                 self.logger.info(f"Попытка {retry_attempt + 1}/{self.MAX_RETRIES}: Обрабатываемый текст для типа: '{input_text[:100]}...'")
 
                 # Вызываем метод process_text_prompt из GeminiSimpleTextProcessor
-                current_product_type = await self.gemini_processor.process_text_prompt(input_text, self.logger)
+                agent = "======================== Агент 1 =========================="
+                current_product_type = await self.gemini_processor.process_text_prompt(agent, input_text, self.logger)
 
                 if current_product_type:
                     final_product_type = current_product_type

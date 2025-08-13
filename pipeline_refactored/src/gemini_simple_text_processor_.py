@@ -1,4 +1,4 @@
-# gemini_simple_text_processor.py
+# gemini_simple_text_processor_.py
 
 import google.generativeai as genai
 import os
@@ -21,7 +21,7 @@ class GeminiSimpleTextProcessor:
                  instructions_file: str,
                  model_name: str,
                  generation_config: dict,
-                 rate_limit_calls: int = 3, ## ИЗМЕНЕНО (новый параметр для числа запросов)
+                 rate_limit_calls: int = 10, ## ИЗМЕНЕНО (новый параметр для числа запросов)
                  rate_limit_period: int = 60): ## ИЗМЕНЕНО (новый параметр для периода в секундах)
                 #max_concurrent_requests: int = 5): ## ДОБАВЛЕНО (новый параметр)
         self.api_key_env_var = api_key_env_var
@@ -49,7 +49,7 @@ class GeminiSimpleTextProcessor:
         genai.configure(api_key=api_key)
         self.model = genai.GenerativeModel(self.model_name)
 
-    async def process_text_prompt(self, text_prompt: str, logger) -> str:
+    async def process_text_prompt(self, agent, text_prompt: str, logger) -> str:
         """
         Отправляет текстовый промпт модели Gemini и возвращает очищенный строковый результат.
 
@@ -75,16 +75,25 @@ class GeminiSimpleTextProcessor:
                 # Создаем историю чата: сначала инструкции, затем пользовательский промпт
                 # Включаем инструкции прямо в промпт.
                 full_prompt = f"{instructions}\n\nInput: {text_prompt}\nOutput:"
+                ###logger.info(f"{agent}")
+                ###logger.info(full_prompt)
+
 
                 # Отправляем запрос модели
                 response = await self.model.generate_content_async(
                     contents=full_prompt,
                     generation_config=self.generation_config,
-                    safety_settings={'HARM_CATEGORY_HARASSMENT': 'BLOCK_NONE', ## ДОБАВЛЕНО
-                                    'HARM_CATEGORY_HATE_SPEECH': 'BLOCK_NONE', ## ДОБАВЛЕНО
-                                    'HARM_CATEGORY_SEXUALLY_EXPLICIT': 'BLOCK_NONE', ## ДОБАВЛЕНО
-                                    'HARM_CATEGORY_DANGEROUS_CONTENT': 'BLOCK_NONE'} ## ДОБАВЛЕНО
+                #    safety_settings={
+                #        'HARM_CATEGORY_HARASSMENT': 'BLOCK_NONE', ## ДОБАВЛЕНО
+                #        'HARM_CATEGORY_HATE_SPEECH': 'BLOCK_NONE', ## ДОБАВЛЕНО
+                #        'HARM_CATEGORY_SEXUALLY_EXPLICIT': 'BLOCK_NONE', ## ДОБАВЛЕНО
+                #        'HARM_CATEGORY_DANGEROUS_CONTENT': 'BLOCK_NONE'} ## ДОБАВЛЕНО
                 )
+###                # Отправляем запрос модели
+###                response = await self.model.generate_content_async(
+###                    contents=full_prompt,
+###                    generation_config=self.generation_config
+###                )
                 # Проверяем, не был ли промпт заблокирован
                 if response.prompt_feedback.block_reason: ## ДОБАВЛЕНО
                     logger.error(f"Промпт был заблокирован из-за: {response.prompt_feedback.block_reason.name}") ## ДОБАВЛЕНО
