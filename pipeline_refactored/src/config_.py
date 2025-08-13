@@ -97,3 +97,26 @@ class AppConfig:
     ART_CONCURENT_COL = 'Артикул конкурента'
     ART_OSTEC_COL = 'Артикул OSTEC'
     NAME_OSTEC_COL = 'Наименование OSTEC новое'
+
+    #================================================================================
+    # БЛОК: НАСТРОЙКИ ОЧИСТКИ БАЗЫ ДАННЫХ ostec_matching_table.xlsx
+    DB_CLEANER_LOG_FILE = 'logs/db_cleaner_log.txt'  # Отдельный лог-файл для очистки
+    
+    # Имена файлов и листов
+    MATCHING_TABLE_INPUT = 'data/ostec_matching_table.xlsx'
+    MATCHING_EXCEL_SHEET_NAME = 'list' # Используем тот же, что и в основном приложении
+    BACKUP_FILENAME_TEMPLATE = "{original_path}_BACKUP_{timestamp}.{extension}"
+    
+    # Имена колонок (важно для надежности)
+    COMPETITOR_ARTICLE_COL = 'Артикул конкурента'
+    OSTEC_ARTICLE_COL = 'Артикул OSTEC'
+    OSTEC_NAME_COL = 'Наименование OSTEC новое'
+    
+    # Правила очистки
+    CYRILLIC_TO_LATIN_MAP = {
+        'х': 'X', 'Х': 'X', 'о': 'o', 'О': 'O', 'с': 'c', 'С': 'C',
+        'а': 'a', 'А': 'A', 'р': 'p', 'Р': 'P', 'е': 'e', 'Е': 'E',
+        'к': 'k', 'К': 'K', 'у': 'y', 'У': 'Y'
+    }
+
+    #================================================================================
