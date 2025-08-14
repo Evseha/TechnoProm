@@ -5,19 +5,21 @@ import pandas as pd
 from typing import Dict, Tuple, List, Optional
 from .config_ import AppConfig
 from .app_logger_ import AppLogger
+from .article_normalizer import ArticleNormalizer
 
 class InitialHandler:
     """
     Выполняет "быстрый" пакетный поиск точных совпадений артикулов конкурентов
     с артикулами OSTEC по заранее подготовленной таблице сопоставлений.
     """
-    def __init__(self, config: AppConfig, logger: AppLogger, db: Dict):
+    def __init__(self, config: AppConfig, logger: AppLogger, db: Dict, normalizer: ArticleNormalizer):
         self.config = config
         self.logger = logger
         self.matching_df = db['matching_df']
         self.art_concurent_col = config.ART_CONCURENT_COL
         self.art_ostec_col = config.ART_OSTEC_COL
         self.name_ostec_col = config.NAME_OSTEC_COL
+        self.normalizer = normalizer
 
     def check_similarity(self, dirty_positions: list[dict]) -> Tuple[list, list]:
         """
@@ -49,14 +51,21 @@ class InitialHandler:
 
         for i, position in enumerate(dirty_positions):
             # Используем .get() для безопасного извлечения, на случай если ключа 'код' нет
-            partnumber = position.get('код')
+            original_partnumber = position.get('код') # ИЗМЕНЕНО: Сохраняем исходный артикул
             units = position.get('ед_изм')
             quantity = position.get('количество')
 
+            # Нормализуем входящий артикул перед поиском
+            if original_partnumber:
+                normalized_partnumber, _ = self.normalizer.normalize(original_partnumber)
+            else:
+                normalized_partnumber = None
+
             # Проверяем, есть ли артикул и находится ли он в нашем множестве артикулов
-            if partnumber and partnumber in matching_partnumbers:
+
+            if normalized_partnumber and normalized_partnumber in matching_partnumbers:
                 # ВЕТКА: СОВПАДЕНИЕ НАЙДЕНО. Находим соответствующую строку в DataFrame.
-                match_row = self.matching_df.loc[self.matching_df[self.art_concurent_col] == partnumber]
+                match_row = self.matching_df.loc[self.matching_df[self.art_concurent_col] == normalized_partnumber]                
                 
                 # Формируем результат в виде словаря
                 found_product = {
@@ -66,15 +75,15 @@ class InitialHandler:
                     "единицы измерения": units
                 }
                 # Логируем, что именно было найдено. ## ДОБАВЛЕНО
-                self.logger.info(f"{i}. Найдено прямое совпадение: Артикул конкурента '{partnumber}' -> Артикул OSTEC '{found_product['артикул товара']}'")
+                self.logger.info(f"{i}. Найдено прямое совпадение: '{original_partnumber}' -> (норм: '{normalized_partnumber}') -> OSTEC: '{found_product['артикул товара']}'")
 
                 final_results[i] = found_product
                 unprocessed_for_llm[i] = None            ## ДОБАВЛЕНО: Явно указываем, что для LLM этой позиции нет
             else:
                 # ВЕТКА: СОВПАДЕНИЕ НЕ НАЙДЕНО
                 unprocessed_for_llm[i] = position
-                self.logger.info(f"{i}. Не найдено прямое совпадение для позиции: '{position}'")
-
+                self.logger.info(f"{i}. Не найдено прямое совпадение для артикула: '{original_partnumber}'")
+        
         found_count = unprocessed_for_llm.count(None)
         self.logger.info(f"InitialHandler: найдено {found_count} прямых совпадений.")
 

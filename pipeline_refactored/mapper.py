@@ -7,6 +7,7 @@ import json
 # Импортируем все необходимые сервисы
 from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
+from src.article_normalizer import ArticleNormalizer  # Сервис нормализации артикула
 from src.database_loader import DatabaseLoader        # Сервис загрузки данных (...)
 from src.file_extractor import FileExtractor          # Сервис предобработки файлов (Даньшова А., Лесков Е.)
 from src.initial_handler_ import InitialHandler       # Сервис "быстрого" поиска (Егоров А.)
@@ -31,8 +32,9 @@ class Mapper:
         db = db_loader.load_all()
 
         # 3. "Сборка" приложения: создаем экземпляры всех сервисов
+        self.normalizer = ArticleNormalizer(config=self.config, logger=self.logger)
         self.file_extractor = FileExtractor(config=self.config, logger=self.logger, db=db)
-        self.initial_handler = InitialHandler(config=self.config, logger=self.logger, db=db)
+        self.initial_handler = InitialHandler(config=self.config, logger=self.logger, db=db, normalizer=self.normalizer)
         self.orchestrator_3in1 = Orchestrator3in1(config=self.config, logger=self.logger, db=db)
         self.data_aggregator = DataAggregator()
         self.kit_processor = KitProcessor(config=self.config, logger=self.logger, db=db)
