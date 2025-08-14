@@ -39,9 +39,29 @@ class DatabaseCleaner:
         self.logger = AppLogger(self.config.DB_CLEANER_LOG_FILE)
         self.competitor_col = self.config.COMPETITOR_ARTICLE_COL
         self.ostec_name_col = self.config.OSTEC_NAME_COL
+        self.original_competitor_col = f"{self.competitor_col} (исходный)"
+        self.changes_col = "Изменения"
         self.stats = CleaningStats()
         self.normalizer = ArticleNormalizer(self.config, self.logger)
 
+    def normalize_article(self, article: str) -> tuple[str, str]:
+        """
+        Нормализует одиночный артикул и возвращает результат с описанием изменений.
+        Метод для использования во внешних частях программы.
+
+        Args:
+            article (str): Входной артикул.
+
+        Returns:
+            tuple[str, str]: Кортеж из (нормализованный артикул, строка с описанием изменений).
+        """
+        if not isinstance(article, str):
+            return "", ""
+            
+        norm_art, changes_list = self.normalizer.normalize(article)
+        changes_str = '\n'.join(changes_list)
+        return norm_art, changes_str
+    
     def run_cleaning_pipeline(self):
         """Запускает полный конвейер очистки данных."""
         input_file = self.config.MATCHING_TABLE_INPUT
@@ -49,6 +69,9 @@ class DatabaseCleaner:
         
         try:
             df = pd.read_excel(input_file, sheet_name=self.config.MATCHING_EXCEL_SHEET_NAME)
+            # Сохраняем исходные артикулы до любых манипуляций
+            df['original_article_temp'] = df[self.competitor_col].copy()
+
             self.stats.initial_rows = len(df)
             self.logger.info(f"Файл успешно прочитан. Исходное количество строк: {self.stats.initial_rows}")
         except Exception as e:
@@ -71,29 +94,56 @@ class DatabaseCleaner:
 
         # Шаг 3: Удаляем строки с мусорными/пустыми артикулами ДО нормализации
         initial_rows = len(df)
-        empty_patterns = r'^\s*(\(ПУСТО\)|НЕТ|0)\s*$|^$'
+        empty_patterns = r'^\s*(\(ПУСТО\)|НЕТ|0|АртикулS?)\s*$|^$'
+
+        ### series_to_check = df[self.competitor_col].fillna('').astype(str)
+        ### mask = ~series_to_check.str.match(empty_patterns, case=False)
         mask = ~df[self.competitor_col].astype(str).str.match(empty_patterns, case=False, na=True)
+        
         df = df[mask].copy()
         self.stats.empty_articles_removed = initial_rows - len(df)
         self.logger.info(f"[Шаг 3] Удалено {self.stats.empty_articles_removed} строк с пустыми/мусорными артикулами.")
 
         # Шаг 4: Применяем нормализацию ко всему столбцу
         self.logger.info(f"[Шаг 4] Запуск пакетной нормализации для столбца '{self.competitor_col}'...")
-        df['normalized_article'] = df[self.competitor_col].astype(str).apply(self.normalizer.normalize)
+        # Применяем новую функцию нормализации, которая возвращает и результат, и изменения
+        #norm_results = df[self.competitor_col].astype(str).apply(self.normalizer.normalize)
+        norm_results = df[self.competitor_col].astype(str).apply(self.normalize_article)
+        ### norm_results = df[self.competitor_col].apply(self.normalize_article)
+        df['normalized_article'] = norm_results.str[0]
+        df['changes_summary'] = norm_results.str[1]
         self.logger.info("Пакетная нормализация завершена.")
-        
         
         # Шаг 5: Удаляем логические дубликаты по нормализованному столбцу
         initial_rows = len(df)
-        df = df.drop_duplicates(subset=['normalized_article'], keep='first') ## ИЗМЕНЕНО
+        df = df.drop_duplicates(subset=['normalized_article'], keep='first').copy()
         self.stats.logic_duplicates_removed = initial_rows - len(df)
         self.logger.info(f"[Шаг 5] Удалено {self.stats.logic_duplicates_removed} логических дубликатов.")
 
-        # Шаг 6: Заменяем исходный столбец на очищенный и удаляем временный
+        # Шаг 6: Формируем финальный DataFrame с новыми колонками
+        self.logger.info("[Шаг 6] Формирование итоговой таблицы с отслеживанием изменений.")
         df[self.competitor_col] = df['normalized_article']
-        df = df.drop(columns=['normalized_article']) ## ИЗМЕНЕНО
-        self.logger.info("[Шаг 6] Исходный столбец обновлен очищенными данными.")
+        df[self.original_competitor_col] = df['original_article_temp']
+        df[self.changes_col] = df['changes_summary']
 
+        # Проверка на наличие изменений через колонку 'Изменения'
+        no_change_mask = df[self.changes_col] == ""
+        df.loc[no_change_mask, self.original_competitor_col] = ""
+        
+        # Определяем итоговый порядок колонок
+        original_cols = [c for c in df.columns if c not in [self.original_competitor_col, self.changes_col, 'normalized_article', 'original_article_temp', 'changes_summary']]
+
+        # Вставляем новые колонки после столбца с артикулом конкурента
+        try:
+            competitor_col_index = original_cols.index(self.competitor_col)
+            final_cols_order = (original_cols[:competitor_col_index+1] +
+                                [self.original_competitor_col, self.changes_col] +
+                                original_cols[competitor_col_index+1:])
+            df = df[final_cols_order]
+        except ValueError:
+            # Если вдруг основной колонки нет, просто добавляем в конец
+            self.logger.warning(f"Не удалось найти колонку '{self.competitor_col}' для вставки. Новые колонки будут добавлены в конец.")
+            df = df.drop(columns=['normalized_article', 'original_article_temp', 'changes_summary'])
         
         self.stats.rows_after_cleaning = len(df)
         self.logger.info(f"--- Очистка завершена. Итоговое количество строк: {len(df)} ---")
@@ -125,3 +175,12 @@ class DatabaseCleaner:
 if __name__ == "__main__":
     cleaner = DatabaseCleaner()
     cleaner.run_cleaning_pipeline()
+
+    # Пример использования нового метода для отдельного артикула
+    print("\n--- Пример работы нормализатора для отдельного артикула ---")
+    test_article = " BSI,1000/100 х2000 (или аналог)"
+    normalized, changes = cleaner.normalize_article(test_article)
+    print(f"Исходный артикул: '{test_article}'")
+    print(f"Нормализованный:  '{normalized}'")
+    print(f"Изменения:        '{changes}'")
+    print("---------------------------------------------------------")
