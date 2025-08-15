@@ -17,7 +17,7 @@ class ArticleNormalizer:
         # Предкомпилируем регулярные выражения для производительности
         self.patterns_to_remove: List[Pattern] = [
             re.compile(r'\(\s*пусто\s*\)', re.IGNORECASE),
-            re.compile(r'\(\s*или\s+аналог\s*\)', re.IGNORECASE)
+            re.compile(r'\(?\s*или\s+аналог\s*\)?', re.IGNORECASE)
         ]
         self.find_all_parentheses_re: Pattern = re.compile(r'\(.*?\)')
         self.whitespace_re: Pattern = re.compile(r'\s+')

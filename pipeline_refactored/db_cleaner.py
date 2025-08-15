@@ -94,12 +94,11 @@ class DatabaseCleaner:
 
         # Шаг 3: Удаляем строки с мусорными/пустыми артикулами ДО нормализации
         initial_rows = len(df)
-        empty_patterns = r'^\s*(\(ПУСТО\)|НЕТ|0|АртикулS?)\s*$|^$'
+        empty_patterns = r'^\s*(\(ПУСТО\)|НЕТ|0|АртикулS?|ГОСТ\s*\d+-\d+\s*\/?\s*(?:ГОСТ\s*\d+-\d+)?|ТКN\s*Струбцина\s*Код\s*\d+)\s*$|^$'
 
         ### series_to_check = df[self.competitor_col].fillna('').astype(str)
         ### mask = ~series_to_check.str.match(empty_patterns, case=False)
         mask = ~df[self.competitor_col].astype(str).str.match(empty_patterns, case=False, na=True)
-        
         df = df[mask].copy()
         self.stats.empty_articles_removed = initial_rows - len(df)
         self.logger.info(f"[Шаг 3] Удалено {self.stats.empty_articles_removed} строк с пустыми/мусорными артикулами.")
