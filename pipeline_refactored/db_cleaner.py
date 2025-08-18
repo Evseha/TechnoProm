@@ -16,7 +16,9 @@ class CleaningStats:
         self.rows_after_cleaning = 0
         self.full_duplicates_removed = 0
         self.no_name_entries_removed = 0
+        self.coating_rule_duplicates_removed = 0
         self.logic_duplicates_removed = 0
+        self.rows_archived = 0
         self.empty_articles_removed = 0
         
     def report(self, logger: AppLogger):
@@ -26,6 +28,7 @@ class CleaningStats:
         logger.info(f"Удалено полностью дублирующихся строк: {self.full_duplicates_removed}")
         logger.info(f"Удалено строк с 'нет наименования': {self.no_name_entries_removed}")
         logger.info(f"Удалено строк с пустыми/мусорными артикулами (до нормализации): {self.empty_articles_removed}")
+        logger.info(f"Удалено дубликатов по правилу покрытий (-S/-СЦ): {self.coating_rule_duplicates_removed}")
         logger.info(f"Удалено логических дубликатов (после нормализации): {self.logic_duplicates_removed}")
         total_removed = self.initial_rows - self.rows_after_cleaning
         logger.info(f"Всего удалено строк: {total_removed}")
@@ -112,12 +115,77 @@ class DatabaseCleaner:
         df['normalized_article'] = norm_results.str[0]
         df['changes_summary'] = norm_results.str[1]
         self.logger.info("Пакетная нормализация завершена.")
+
+        # Шаг 4.5: Специальная обработка дубликатов с покрытием Сендзимир (-S / -СЦ)
+        self.logger.info("[Шаг 4.5] Запуск специальной обработки дубликатов по покрытию...")
+        initial_rows_before_coating_rule = len(df)
+        indices_to_drop = []
+        duplicated_groups = df[df.duplicated(subset=['normalized_article'], keep=False)]
         
-        # Шаг 5: Удаляем логические дубликаты по нормализованному столбцу
-        initial_rows = len(df)
-        df = df.drop_duplicates(subset=['normalized_article'], keep='first').copy()
-        self.stats.logic_duplicates_removed = initial_rows - len(df)
-        self.logger.info(f"[Шаг 5] Удалено {self.stats.logic_duplicates_removed} логических дубликатов.")
+        for name, group in duplicated_groups.groupby('normalized_article'):
+            if isinstance(name, str) and name.upper().endswith('-S'):
+                sc_rows = group[group[self.config.OSTEC_ARTICLE_COL].str.upper().str.endswith('-СЦ', na=False)]
+                
+                if not sc_rows.empty and len(group) > 1:
+                    base_ostec_article = sc_rows.iloc[0][self.config.OSTEC_ARTICLE_COL].rsplit('-', 1)[0]
+                    
+                    for index, row in group.iterrows():
+                        ostec_art = row[self.config.OSTEC_ARTICLE_COL]
+                        if not ostec_art.upper().endswith('-СЦ') and ostec_art.rsplit('-', 1)[0] == base_ostec_article:
+                            indices_to_drop.append(index)
+        
+        if indices_to_drop:
+            df.drop(indices_to_drop, inplace=True)
+        
+        self.stats.coating_rule_duplicates_removed = initial_rows_before_coating_rule - len(df)
+        if self.stats.coating_rule_duplicates_removed > 0:
+            self.logger.info(f"[Шаг 4.5] Удалено {self.stats.coating_rule_duplicates_removed} строк по правилу сопоставления покрытий (-S / -СЦ).")
+        else:
+             self.logger.info("[Шаг 4.5] Дубликаты для специальной обработки не найдены.")
+
+
+        # Шаг 5: Архивирование неразрешенных логических конфликтов              
+        self.logger.info("[Шаг 5] Запуск архивирования логических конфликтов...")
+        
+        archive_suffix = "-0000000000"
+        indices_to_archive = set()
+        
+        # Группируем, чтобы найти дубликаты по нормализованному артикулу
+        grouped = df.groupby('normalized_article')
+
+        for name, group in grouped:
+            # Работаем только с группами, где есть дубликаты
+            if len(group) <= 1:
+                continue
+            
+            # Проверяем, есть ли в группе РАЗНЫЕ артикулы Остек. Если нет - это не конфликт.
+            unique_ostec_arts = group[self.config.OSTEC_ARTICLE_COL].unique()
+            if len(unique_ostec_arts) <= 1:
+                continue
+            
+            # Если мы здесь, значит это конфликт: 1 конкурент -> много разных Остек
+            is_resolved = False
+            # Попытка разрешения по правилу -S / -СЦ
+            is_competitor_s = isinstance(name, str) and name.upper().endswith('-S')
+            sc_rows = group[group[self.config.OSTEC_ARTICLE_COL].str.upper().str.endswith('-СЦ', na=False)]
+
+            if is_competitor_s and not sc_rows.empty:
+                # Конфликт разрешен! Архивируем все, КРОМЕ правильной строки.
+                correct_index = sc_rows.index[0]
+                indices_to_archive.update(idx for idx in group.index if idx != correct_index)
+                is_resolved = True
+
+            if not is_resolved:
+                # Конфликт не разрешен. Архивируем ВСЮ группу.
+                indices_to_archive.update(group.index)
+        
+        if indices_to_archive:
+            df.loc[list(indices_to_archive), 'normalized_article'] += archive_suffix
+            # Обновляем статистику (используя поле, добавленное в прошлый раз)
+            self.stats.rows_archived = len(indices_to_archive)
+            self.logger.info(f"[Шаг 5] Заархивировано {self.stats.rows_archived} конфликтных строк.")
+        else:
+            self.logger.info("[Шаг 5] Конфликтные строки для архивирования не найдены.")
 
         # Шаг 6: Формируем финальный DataFrame с новыми колонками
         self.logger.info("[Шаг 6] Формирование итоговой таблицы с отслеживанием изменений.")
