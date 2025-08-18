@@ -19,20 +19,24 @@ class StringMatcher:
         Определяет строку из множества строк, 
         имеющую наибольшую степень соответствия поданной строке
         Args:
-            query_partnumber
+            query_partnumber: str  
             matching_partnumbers
         Returns:
             best_match: Строка из множества с наибольшей степенью соответствия поданной строке
             и при этом степень ее соответствия поданной строке была выше заданного порога
             или None в противном случае 
         '''
-        self.logger.info(f"StringMatcher: начало поиска для {query_partnumber}.")
+        self.logger.info(f"StringMatcher: полного соответствия для {query_partnumber} не найдено.")
+        self.logger.info(f"StringMatcher: начало поиска приближенного соответствия для {query_partnumber}.")
         best_match = rapidfuzz.process.extractOne(
             query_partnumber,
             matching_partnumbers,
             scorer=rapidfuzz.fuzz.WRatio,
             processor=rapidfuzz.utils.default_process
         )
-        self.logger.info(f"StringMatcher: найдено совпадение для строки {best_match[0]} со степенью соответствия {best_match[1]}.")
-        if best_match[1] >= self.config.ARTICLE_SIMILARITY_TRESHOLD:
+        if best_match[1] >= self.config.ARTICLE_SIMILARITY_THRESHOLD:
+            self.logger.info(f"StringMatcher: найдено совпадение для строки {best_match[0]} со степенью соответствия {best_match[1]}.")
             return best_match[0]
+        else:
+            self.logger.info(f"StringMatcher: найдено совпадение для строки {best_match[0]} со степенью соответствия ниже допустимого порога {best_match[1]}.")
+            return None        
