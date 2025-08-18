@@ -6,13 +6,14 @@ from typing import Dict, Tuple, List, Optional
 from .config_ import AppConfig
 from .app_logger_ import AppLogger
 from .article_normalizer import ArticleNormalizer
+from .string_matcher import StringMatcher
 
 class InitialHandler:
     """
     Выполняет "быстрый" пакетный поиск точных совпадений артикулов конкурентов
     с артикулами OSTEC по заранее подготовленной таблице сопоставлений.
     """
-    def __init__(self, config: AppConfig, logger: AppLogger, db: Dict, normalizer: ArticleNormalizer):
+    def __init__(self, config: AppConfig, logger: AppLogger, db: Dict, normalizer: ArticleNormalizer, matcher: StringMatcher):
         self.config = config
         self.logger = logger
         self.matching_df = db['matching_df']
@@ -20,6 +21,7 @@ class InitialHandler:
         self.art_ostec_col = config.ART_OSTEC_COL
         self.name_ostec_col = config.NAME_OSTEC_COL
         self.normalizer = normalizer
+        self.matcher = matcher
 
     def check_similarity(self, dirty_positions: list[dict]) -> Tuple[list, list]:
         """
@@ -55,15 +57,22 @@ class InitialHandler:
             units = position.get('ед_изм')
             quantity = position.get('количество')
 
+            self.logger.info(f"InitialHandler: Извлечены артикул: {original_partnumber}, в кол-ве {quantity} {units} (ед. изм.).")
+
             # Нормализуем входящий артикул перед поиском
             if original_partnumber:
                 normalized_partnumber, _ = self.normalizer.normalize(original_partnumber)
+                self.logger.info(f"Нормализованный артикул: {normalized_partnumber}")
+                matched_partnumber = self.matcher.match_strings(normalized_partnumber, matching_partnumbers)
             else:
                 normalized_partnumber = None
+                matched_partnumber = None
 
             # Проверяем, есть ли артикул и находится ли он в нашем множестве артикулов
 
             if normalized_partnumber and normalized_partnumber in matching_partnumbers:
+                self.logger.info(f"Найдено прямое вхождение артикула: {normalized_partnumber} во множество артикулов конкурента.")
+
                 # ВЕТКА: СОВПАДЕНИЕ НАЙДЕНО. Находим соответствующую строку в DataFrame.
                 match_row = self.matching_df.loc[self.matching_df[self.art_concurent_col] == normalized_partnumber]                
                 
@@ -75,14 +84,32 @@ class InitialHandler:
                     "единицы измерения": units
                 }
                 # Логируем, что именно было найдено. ## ДОБАВЛЕНО
-                self.logger.info(f"{i}. Найдено прямое совпадение: '{original_partnumber}' -> (норм: '{normalized_partnumber}') -> OSTEC: '{found_product['артикул товара']}'")
+                self.logger.info(f"InitialHandler. {i}. Найдено прямое совпадение: '{original_partnumber}' -> (норм: '{normalized_partnumber}') -> OSTEC: '{found_product['артикул товара']}'")
 
                 final_results[i] = found_product
                 unprocessed_for_llm[i] = None            ## ДОБАВЛЕНО: Явно указываем, что для LLM этой позиции нет
+            elif normalized_partnumber and matched_partnumber:
+                self.logger.info(f"Проверяем примерное сопоставление артикула: {normalized_partnumber} со артикулом конкурента.")
+                # ВЕТКА: ПРИБЛИЗИТЕЛЬНОЕ СОВПАДЕНИЕ НАЙДЕНО. Находим соответствующую строку в DataFrame.
+                match_row = self.matching_df.loc[self.matching_df[self.art_concurent_col] == matched_partnumber]                
+                
+                # Формируем результат в виде словаря
+                found_product = {
+                    "артикул товара": match_row[self.art_ostec_col].iloc[0],
+                    "наименование товара": match_row[self.name_ostec_col].iloc[0],
+                    "количество": quantity,
+                    "единицы измерения": units
+                }
+                # Логируем, что именно было найдено. ## ДОБАВЛЕНО
+                self.logger.info(f"StringMatcher. {i}. Найдено приблизительное совпадение: '{original_partnumber}' -> (норм: '{matched_partnumber}') -> OSTEC: '{found_product['артикул товара']}'")
+
+                final_results[i] = found_product
+                unprocessed_for_llm[i] = None            ## ДОБАВЛЕНО: Явно указываем, что для LLM этой позиции нет
+
             else:
                 # ВЕТКА: СОВПАДЕНИЕ НЕ НАЙДЕНО
                 unprocessed_for_llm[i] = position
-                self.logger.info(f"{i}. Не найдено прямое совпадение для артикула: '{original_partnumber}'")
+                self.logger.info(f"InitialHandler. {i}. Не найдено прямое совпадение для артикула: '{original_partnumber}'")
         
         found_count = unprocessed_for_llm.count(None)
         self.logger.info(f"InitialHandler: найдено {found_count} прямых совпадений.")
