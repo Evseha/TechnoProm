@@ -2,32 +2,37 @@
 
 import rapidfuzz
 from typing import Set, Optional
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
 
 class StringMatcher:
     '''
     Определяет артикул Остек из таблицы сопоставлений, 
     имеющий наибольшую степень соответствия поданному артикулу конкурента
     '''
-    def __init__(self, query_partnumber: str, matching_partnumbers: Set[str], partnumbers_similarity_threshold: int) -> None:
-        self.query_partnumber = query_partnumber
-        self.matching_partnumbers = matching_partnumbers    # Ostec partnumbers
-        self.partnumbers_similarity_threshold = partnumbers_similarity_threshold
+    def __init__(self, config: AppConfig, logger: AppLogger) -> None:
+        self.config = config
+        self.logger = logger
 
-    def match_strings(self) -> Optional[str]:
+    def match_strings(self, query_partnumber: str, matching_partnumbers: Set[str]) -> Optional[str]:
         '''
         Определяет строку из множества строк, 
         имеющую наибольшую степень соответствия поданной строке
         Args:
+            query_partnumber
+            matching_partnumbers
         Returns:
             best_match: Строка из множества с наибольшей степенью соответствия поданной строке
             и при этом степень ее соответствия поданной строке была выше заданного порога
             или None в противном случае 
         '''
+        self.logger.info(f"StringMatcher: начало поиска для {query_partnumber}.")
         best_match = rapidfuzz.process.extractOne(
-            self.query_partnumber,
-            self.matching_partnumbers,
+            query_partnumber,
+            matching_partnumbers,
             scorer=rapidfuzz.fuzz.WRatio,
             processor=rapidfuzz.utils.default_process
         )
-        if best_match[1] >= self.partnumbers_similarity_threshold:
+        self.logger.info(f"StringMatcher: найдено совпадение для строки {best_match[0]} со степенью соответствия {best_match[1]}.")
+        if best_match[1] >= self.config.ARTICLE_SIMILARITY_TRESHOLD:
             return best_match[0]
