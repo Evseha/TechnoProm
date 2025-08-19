@@ -13,7 +13,6 @@ venv_dsv/
 model_3_in_1/venv_3_in_1/
 venv_*/
 *.log
-*.txt
 input (Копия).txt
 original.txt
 # Если они находятся в model_3_in_1, то можно:
@@ -26,4 +25,10 @@ model_3_in_1/orchestrator_log.log
 .vscode/ # Можно игнорировать, если не хотите делиться настройками VS Code
 .idea/   # Для PyCharm/IntelliJ
 *.swp    # Vim swap files
+
+# Игнорировать все .txt файлы
+*.txt
+# Но не игнорировать requirements.txt
+!requirements.txt
+
 
