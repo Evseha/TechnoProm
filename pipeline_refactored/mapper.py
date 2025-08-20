@@ -7,16 +7,17 @@ import json
 # Импортируем все необходимые сервисы
 from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
-from src.article_normalizer import ArticleNormalizer  # Сервис нормализации артикула
-from src.string_matcher import StringMatcher          # Сервис приблизительного сопоставления артикулов 
-from src.database_loader import DatabaseLoader        # Сервис загрузки данных (...)
-from src.file_extractor import FileExtractor          # Сервис предобработки файлов (Даньшова А., Лесков Е.)
-from src.initial_handler_ import InitialHandler       # Сервис "быстрого" поиска (Егоров А.)
-from src.orchestrator_3in1 import Orchestrator3in1    # Сервис "медленного" LLM-пайплайна "3-в-1" (Козлов А., Степановский Д.)
-from src.data_aggregator import DataAggregator        # Сервис объединения результатов "быстрого" и "медленного" поиска (Козлов А.)
-from src.kit_processor_ import KitProcessor           # Сервис поиска комплектов (Степановский Д., Мазетова О.)
-from src.result_formatter import ResultFormatter      # Сервис финального форматирования (Степановский Д.)
-from src.database_handler import DatabaseHandler      # Сервис низкоуровневых операций с временными файлами проекта (чтение и запись).
+from src.article_normalizer import ArticleNormalizer      # Сервис нормализации артикула
+from src.string_matcher import StringMatcher              # Сервис приблизительного сопоставления артикулов 
+from src.database_loader import DatabaseLoader            # Сервис загрузки данных (...)
+from src.file_extractor import FileExtractor              # Сервис предобработки файлов (Даньшова А., Лесков Е.)
+from src.ner_article_extractor import NerArticleExtractor # Сервис извлечения артикулов с помощью NER (Голдобина В., Хамидуллина Е.)
+from src.initial_handler_ import InitialHandler           # Сервис "быстрого" поиска (Егоров А.)
+from src.orchestrator_3in1 import Orchestrator3in1        # Сервис "медленного" LLM-пайплайна "3-в-1" (Козлов А., Степановский Д.)
+from src.data_aggregator import DataAggregator            # Сервис объединения результатов "быстрого" и "медленного" поиска (Козлов А.)
+from src.kit_processor_ import KitProcessor               # Сервис поиска комплектов (Степановский Д., Мазетова О.)
+from src.result_formatter import ResultFormatter          # Сервис финального форматирования (Степановский Д.)
+from src.database_handler import DatabaseHandler          # Сервис низкоуровневых операций с временными файлами проекта (чтение и запись).
 
 class Mapper:
     """
@@ -28,7 +29,10 @@ class Mapper:
         self.config = AppConfig()
         self.logger = AppLogger(self.config.LOG_FILE)
 
-        # 2. Загрузка данных (инкапсулировано)
+        self.logger.info(f"NER_PATH: {self.config.NER_PATH}")
+        self.logger.info(f"MAPPER_PATH: {self.config.MAPPER_PATH}")
+
+        # self.confi.2. Загрузка данных (инкапсулировано)
         db_loader = DatabaseLoader(config=self.config, logger=self.logger)
         db = db_loader.load_all()
 
@@ -36,6 +40,7 @@ class Mapper:
         self.normalizer = ArticleNormalizer(config=self.config, logger=self.logger)
         self.matcher = StringMatcher(config=self.config, logger=self.logger)
         self.file_extractor = FileExtractor(config=self.config, logger=self.logger, db=db)
+        self.ner_extractor = NerArticleExtractor(config=self.config, logger=self.logger, db=db)
         self.initial_handler = InitialHandler(config=self.config, logger=self.logger, db=db, normalizer=self.normalizer, matcher=self.matcher)
         self.orchestrator_3in1 = Orchestrator3in1(config=self.config, logger=self.logger, db=db)
         self.data_aggregator = DataAggregator()
@@ -55,20 +60,23 @@ class Mapper:
         """
         self.logger.info(f"Получена заявка клиента в формате JSON: {len(dirty_positions)} поз.")
 
-        # 1. "Быстрый" поиск (Егоров А.)
-        final_results, unprocessed_for_llm = self.initial_handler.check_similarity(dirty_positions)
+        # 1. Обогащение данных (NER): извлекаем пропущенные артикулы из текста
+        enriched_positions = self.ner_extractor.enrich_positions(dirty_positions)
+
+        # 2. "Быстрый" поиск (Егоров А.)
+        final_results, unprocessed_for_llm = self.initial_handler.check_similarity(enriched_positions)
         
-        # 2. "Медленный" LLM-поиск (Степановский Д.)
+        # 3. "Основательный" LLM-поиск (Степановский Д.)
         llm_results = await self._run_llm_tasks(unprocessed_for_llm)
         ###llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
 
-        # 3. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
+        # 4. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
         processed_results = self.data_aggregator.aggregate_and_normalize(final_results, llm_results)
 
-        # 4. Поиск комплектов (Степановский Д., Мазетова О.)
+        # 5. Поиск комплектов (Степановский Д., Мазетова О.)
         results_with_kits = self.kit_processor.process_batch(processed_results)
 
-        # 5. Форматирование отчета (Степановский Д.)
+        # 6. Форматирование отчета (Степановский Д.)
         text_report, list_json = self.result_formatter.format_and_save_batch(results_with_kits, dirty_positions)
         
         self.logger.info("Обработка запроса завершена.")

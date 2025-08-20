@@ -7,7 +7,7 @@ import spacy
 from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
 
-class DatabaseLoader():
+class DatabaseLoader:
     """
     Сервис для единовременной предзагрузки всех статичных данных.
     
@@ -43,6 +43,7 @@ class DatabaseLoader():
         self.logger.info("Начало загрузки всех статичных баз данных...")
 
         # Шаг 1: Читаем output.json один раз
+        self.logger.info(f"Путь к БД: {self.output_json_path}")
         output_data_list = self._load_json_file(self.output_json_path)
 
         # Шаг 2: Создаем все нужные структуры и собираем в словарь `db`

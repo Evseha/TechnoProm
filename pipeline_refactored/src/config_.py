@@ -1,29 +1,37 @@
 # src/config_.py
+from pathlib import Path
+
+# путь к папке, в которой лежит папка с маппером
+PROJECT_ROOT = Path(__file__).parent.parent.parent              ## Путь к корневой папке всего проекта
 
 class AppConfig:
     """
     Класс для хранения всех конфигурационных параметров приложения.
     """
+    NER_PATH = PROJECT_ROOT / 'ner'                             ## Путь к папке с NER
+    MAPPER_PATH = PROJECT_ROOT / 'pipeline_refactored'          ## Путь к папке с маппером
+
     # Файлы
     PRICE_SOURCE_FILE = 'Price.txt' # Файл для обработки (str = 'utf-16')
     PROCESSING_INPUT_FILE = 'input.txt' # Временный файл для текущей пачки
     #PROCESSING_OUTPUT_FILE = 'output.json' # Выходной файл в json
     CHECKPOINT_FILE = 'progress.txt' # Файл-прогресс для продолжения обработки при сбое
-    LOG_FILE = 'logs/processing_log.txt' # Логирование процесса обработки
+    LOG_FILE = MAPPER_PATH / 'logs/processing_log.txt' # Логирование процесса обработки
     INSTRUCTIONS_FILE = 'instructions.txt' # Промпт для LLM
     DATA_FILE = 'data.txt' # Файл с дополнительными данными для Gemini File API
     FINAL_EXCEL_OUTPUT_FILE = 'processed_data.xlsx' # Финальный Excel файл
     EXTRACTED_FEATURES = 'extracted_features.json'  # ДОБАВЛЕНО: Извлеченные характеристики моделью 2
-    RESULT_TXT = 'result.txt'                       # ДОБАВЛЕНО
+    RESULT_TXT = MAPPER_PATH / 'result.txt'                       # ДОБАВЛЕНО
     
     # Статичные Файлы (каталог data/)
-    FULL_DATASET_JSON_FILEPATH = 'data/output.json'              # Полная БД товаров Ostec
-    INITIAL_INPUT_JSON_FILE = 'data/data.json'                   # Путь к JSON-файлу с входными данными (Имитация выхода начального блока: экстракторая PDF)
-    KITS_JSON_FILE = 'data/kits.json'                            # Путь к JSON-файлу с комплектами
-    MATCHING_EXCEL_FILE = 'data/ostec_matching_table.xlsx'       # Путь к Excel-файлу с сопоставлениями "конкурент-Ostec"
-    INSTRUCTIONS_MODEL_1 = 'data/instructions_model_1.txt'       # ФАйл с инструкциями (промпт) для Агента 1
-    INSTRUCTIONS_MODEL_2 = 'data/instructions_model_2.txt'       # ФАйл с инструкциями (промпт) для Агента 2
-    INSTRUCTIONS_MODEL_3 = 'data/instructions_model_3.txt'       # ФАйл с инструкциями (промпт) для Агента 3
+    DATA_PATH = MAPPER_PATH / 'data'
+    FULL_DATASET_JSON_FILEPATH = DATA_PATH / 'output.json'              # Полная БД товаров Ostec
+    INITIAL_INPUT_JSON_FILE = DATA_PATH / 'data.json'                   # Путь к JSON-файлу с входными данными (Имитация выхода начального блока: экстракторая PDF)
+    KITS_JSON_FILE = DATA_PATH / 'kits.json'                            # Путь к JSON-файлу с комплектами
+    MATCHING_EXCEL_FILE = DATA_PATH / 'ostec_matching_table.xlsx'       # Путь к Excel-файлу с сопоставлениями "конкурент-Ostec"
+    INSTRUCTIONS_MODEL_1 = DATA_PATH / 'instructions_model_1.txt'       # ФАйл с инструкциями (промпт) для Агента 1
+    INSTRUCTIONS_MODEL_2 = DATA_PATH / 'instructions_model_2.txt'       # ФАйл с инструкциями (промпт) для Агента 2
+    INSTRUCTIONS_MODEL_3 = DATA_PATH / 'instructions_model_3.txt'       # ФАйл с инструкциями (промпт) для Агента 3
 
     # Новые параметры для InitialHandler
     MATCHING_EXCEL_SHEET_NAME = 'list'                      # Название листа в Excel-файле
@@ -48,6 +56,12 @@ class AppConfig:
     # Параметры лимитирования запросов к Gemini API
     GEMINI_RATE_LIMIT_CALLS = 10 ## ДОБАВЛЕНО (10 запросов)
     GEMINI_RATE_LIMIT_PERIOD_SECONDS = 60 ## ДОБАВЛЕНО (в течение 60 секунд = 1 минуты)
+
+    # Параметры NER (extract_articles_json.py)
+    NER_INPUT_FOLDER = "./input_json"               # Папка с входными JSON
+    NER_OUTPUT_FOLDER = "./ner_output_json"         # Куда сохранять результаты
+    NER_MODEL_NAME = PROJECT_ROOT / "ner/my_ner_project_Article/output/model-best"  # Название лучшей модели
+    NER_LOG_FILE = "./processing_log_json.txt"       # Файл с отчётом
 
     # Параметры LLM
     MAX_CONCURRENT_GEMINI_REQUESTS = 5  # Максимальное количество одновременных запросов к Gemini API
@@ -101,10 +115,10 @@ class AppConfig:
 
     #================================================================================
     # БЛОК: НАСТРОЙКИ ОЧИСТКИ БАЗЫ ДАННЫХ ostec_matching_table.xlsx
-    DB_CLEANER_LOG_FILE = 'logs/db_cleaner_log.txt'  # Отдельный лог-файл для очистки
+    DB_CLEANER_LOG_FILE = MAPPER_PATH / 'logs/db_cleaner_log.txt'  # Отдельный лог-файл для очистки
     
     # Имена файлов и листов
-    MATCHING_TABLE_INPUT = 'data/ostec_matching_table.xlsx'
+    MATCHING_TABLE_INPUT = MATCHING_EXCEL_FILE
     MATCHING_EXCEL_SHEET_NAME = 'list' # Используем тот же, что и в основном приложении
     BACKUP_FILENAME_TEMPLATE = "{original_path}_BACKUP_{timestamp}.{extension}"
     

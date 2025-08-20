@@ -2,6 +2,7 @@
 import re
 from typing import List, Optional, Pattern
 from .config_ import AppConfig
+from .app_logger_ import AppLogger
 
 class ArticleNormalizer:
     """
@@ -9,8 +10,8 @@ class ArticleNormalizer:
     Инкапсулирует все шаги по приведению артикула к единому стандарту.
     Не зависит от pandas, работает с обычными строками.
     """
-    def __init__(self, config: AppConfig, logger=None):
-        self.config: AppConfig = config
+    def __init__(self, config: AppConfig, logger: AppLogger):
+        self.config = config
         self.logger = logger
         self.cyrillic_map: dict[str, str] = self.config.CYRILLIC_TO_LATIN_MAP
         
