@@ -58,10 +58,10 @@ class AppConfig:
     GEMINI_RATE_LIMIT_PERIOD_SECONDS = 60 ## ДОБАВЛЕНО (в течение 60 секунд = 1 минуты)
 
     # Параметры NER (extract_articles_json.py)
-    NER_INPUT_FOLDER = "./input_json"               # Папка с входными JSON
-    NER_OUTPUT_FOLDER = "./ner_output_json"         # Куда сохранять результаты
-    NER_MODEL_NAME = PROJECT_ROOT / "ner/my_ner_project_Article/output/model-best"  # Название лучшей модели
-    NER_LOG_FILE = "./processing_log_json.txt"       # Файл с отчётом
+    NER_INPUT_FOLDER = './input_json'               # Папка с входными JSON
+    NER_OUTPUT_FOLDER = './ner_output_json'         # Куда сохранять результаты
+    NER_MODEL_NAME = NER_PATH / 'my_ner_project_Article/output/model-best'  # Название лучшей модели
+    NER_LOG_FILE = './processing_log_json.txt'       # Файл с отчётом
 
     # Параметры LLM
     MAX_CONCURRENT_GEMINI_REQUESTS = 5  # Максимальное количество одновременных запросов к Gemini API
