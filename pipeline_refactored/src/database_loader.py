@@ -2,6 +2,7 @@
       
 import json
 import pandas as pd
+import spacy
 
 from src.config_ import AppConfig
 from src.app_logger_ import AppLogger
@@ -33,6 +34,8 @@ class DatabaseLoader():
         self.instructions_path_1 = self.config.INSTRUCTIONS_MODEL_1
         self.instructions_path_2 = self.config.INSTRUCTIONS_MODEL_2
         self.instructions_path_3 = self.config.INSTRUCTIONS_MODEL_3
+        # Для NER-модели
+        self.ner_model_name = self.config.NER_MODEL_NAME
 
     ##################################################################################################
     def load_all(self) -> dict:
@@ -48,9 +51,10 @@ class DatabaseLoader():
             'article_to_name_map': self._create_article_map(output_data_list),  ## output.json                  == Словарь "артикул -> наименование" для KitProcessor
             'kits_data': self._load_json_file(self.kits_json_path),             ## kits.json                    == Данные о комплектах
             'matching_df': self._load_excel_file(),                             ## ostec_matching_table.xlsx    == Таблица сопоставлений "конкурент-OSTEC"
-            'instruction_1': self._load_text_file(self.instructions_path_1),    ##
-            'instruction_2': self._load_text_file(self.instructions_path_2),    ##
-            'instruction_3': self._load_text_file(self.instructions_path_3)     ##
+            'instruction_1': self._load_text_file(self.instructions_path_1),    ## Инструкции для АГЕНТа 1
+            'instruction_2': self._load_text_file(self.instructions_path_2),    ## Инструкции для АГЕНТа 2
+            'instruction_3': self._load_text_file(self.instructions_path_3),    ## Инструкции для АГЕНТа 3
+            'ner_model': self._load_ner_model()                                 ## spacy model                  == Модель для извлечения артикулов
         }
         self.logger.info("Все статичные базы данных успешно загружены.")
         return db
@@ -138,4 +142,19 @@ class DatabaseLoader():
             raise
         except Exception as e:
             self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА при чтении файла инструкций {filepath}: {e}")
+            raise
+
+    ##################################################################################################
+    def _load_ner_model(self):
+        """Вспомогательный метод для безопасной загрузки NER-модели spacy."""
+        self.logger.info(f"Загрузка NER-модели '{self.ner_model_name}'...")
+        try:
+            model = spacy.load(self.ner_model_name)
+            self.logger.info(f"NER-модель '{self.ner_model_name}' успешно загружена.")
+            return model
+        except OSError:
+            self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА: NER-модель '{self.ner_model_name}' не найдена. Убедитесь, что она установлена. Работа невозможна.")
+            raise
+        except Exception as e:
+            self.logger.critical(f"КРИТИЧЕСКАЯ ОШИБКА при загрузке NER-модели '{self.ner_model_name}': {e}")
             raise
