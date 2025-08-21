@@ -1,0 +1,2 @@
+Folder with model and both files (Train and Pipeline) should be on one level
+Check path of MODEL_PATH = "./my_ner_project_Article/output/model-best" 
