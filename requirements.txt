@@ -1,6 +1,8 @@
+spacy==3.8.7
+RapidFuzz==3.13.0
+aiolimiter==1.2.1
 pandas
 chardet
 openpyxl
 google-generativeai
 python-dotenv
-aiolimiter
