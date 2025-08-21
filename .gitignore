@@ -28,7 +28,8 @@ model_3_in_1/orchestrator_log.log
 
 # Игнорировать все .txt файлы
 *.txt
-# Но не игнорировать requirements.txt
+# Но не игнорировать:
 !requirements.txt
+!Структура_проекта.txt
 
 
