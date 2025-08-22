@@ -145,7 +145,7 @@ if __name__ == "__main__":
         mapper_instance.logger.info(f"--- ИТОГОВЫЙ ТЕКСТОВЫЙ ОТЧЕТ (для файла) ---\n{text_report}")
 
         # Выводим в лог JSON-структуру
-        ### mapper_instance.logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(list_json, ensure_ascii=False, indent=2)}")
+        mapper_instance.logger.info(f"--- ИТОГОВЫЙ JSON (для API) ---\n{json.dumps(list_json, ensure_ascii=False, indent=2)}")
 
     except Exception as e:
         mapper_instance.logger.critical(f"Критическая ошибка при выполнении mapper.py: {e}", exc_info=True)

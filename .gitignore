@@ -31,5 +31,6 @@ model_3_in_1/orchestrator_log.log
 # Но не игнорировать:
 !requirements.txt
 !Структура_проекта.txt
-
-
+!instructions_model_1.txt
+!instructions_model_2.txt
+!instructions_model_3.txt
