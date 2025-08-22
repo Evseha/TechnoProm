@@ -18,12 +18,13 @@ class ProductTypeExtractor:
     def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
         self.config = config
         self.logger = logger    
+        self.db = db
 
         # Получаем готовый текст инструкции из db ## ИЗМЕНЕНО
         #self.instructions_text = db['instruction_1'] ## ИЗМЕНЕНО
         
         # Определяем путь к файлу с инструкциями
-        self.instructions_file = 'instructions_model_1.txt' 
+        #self.instructions_file = db['instruction_1'],
 
         # Параметры повторных попыток
         self.MAX_RETRIES = self.config.MAX_BATCH_RETRIES # Используем MAX_BATCH_RETRIES из конфига
@@ -32,7 +33,7 @@ class ProductTypeExtractor:
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-            instructions_file=self.instructions_file,
+            instructions_file=self.db['instruction_1'],
             model_name=self.config.GEMINI_MODEL_NAME,
             generation_config=self.config.GEMINI_GENERATION_CONFIG,
             rate_limit_calls=self.config.GEMINI_RATE_LIMIT_CALLS, ## ИЗМЕНЕНО
@@ -84,7 +85,7 @@ class ProductTypeExtractor:
                     self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
                     self.gemini_processor = GeminiSimpleTextProcessor(
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-                        instructions_file=self.instructions_file,
+                        instructions_file=self.db['instruction_1'],
                         model_name=self.config.GEMINI_MODEL_NAME,
                         generation_config=self.config.GEMINI_GENERATION_CONFIG
                     )

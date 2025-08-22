@@ -1,5 +1,6 @@
 # src/app_logger_.py
 
+from pathlib import Path
 import logging
 import datetime
 import sys
@@ -9,7 +10,7 @@ class AppLogger:
     """
     Класс для централизованного логирования сообщений в консоль и файл.
     """
-    def __init__(self, log_file_path: str, is_resume: bool = False):
+    def __init__(self, log_file_path: Path, is_resume: bool = False):
         log_dir = os.path.dirname(log_file_path)
         if log_dir and not os.path.exists(log_dir):
             os.makedirs(log_dir)

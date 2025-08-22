@@ -18,6 +18,7 @@ class GeminiSimpleTextProcessor:
     """
     def __init__(self,
                  api_key_env_var: str,
+                #instructions_file: str,
                  instructions_file: str,
                  model_name: str,
                  generation_config: dict,
@@ -25,7 +26,7 @@ class GeminiSimpleTextProcessor:
                  rate_limit_period: int = 60): ## ИЗМЕНЕНО (новый параметр для периода в секундах)
                 #max_concurrent_requests: int = 5): ## ДОБАВЛЕНО (новый параметр)
         self.api_key_env_var = api_key_env_var
-        self.instructions_file = instructions_file
+        self.instructions = instructions_file
         self.model_name = model_name
         self.generation_config = generation_config if generation_config is not None else {}
 
@@ -65,16 +66,16 @@ class GeminiSimpleTextProcessor:
             try:
                 # Инструкции для модели
                 # Читаем инструкции для модели
-                if not os.path.exists(self.instructions_file):
-                    logger.error(f"Файл инструкций '{self.instructions_file}' не найден.")
-                    return ""
+                ### if not os.path.exists(self.instructions_file):
+                ###     logger.error(f"Файл инструкций '{self.instructions_file}' не найден.")
+                ###     return ""
 
-                with open(self.instructions_file, 'r', encoding='utf-8') as f:
-                    instructions = f.read()
+                ### with open(self.instructions_file, 'r', encoding='utf-8') as f:
+                ###     instructions = f.read()
 
                 # Создаем историю чата: сначала инструкции, затем пользовательский промпт
                 # Включаем инструкции прямо в промпт.
-                full_prompt = f"{instructions}\n\nInput: {text_prompt}\nOutput:"
+                full_prompt = f"{self.instructions}\n\nInput: {text_prompt}\nOutput:"
                 ###logger.info(f"{agent}")
                 ###logger.info(full_prompt)
 

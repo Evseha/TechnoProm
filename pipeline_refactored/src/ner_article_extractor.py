@@ -80,7 +80,7 @@ class NerArticleExtractor():
                 continue # Переходим к следующей позиции
 
             # ШАГ 2: Если артикул не найден, ищем текст для обработки в приоритетных полях
-            text_to_process = position.get("Номенклатура") or position.get("Наименование") or position.get("Название") or ""
+            text_to_process = position.get("Номенклатура") or position.get("Наименование") or position.get("Название") or position.get("наименование товара") or ""
 
             if text_to_process:
                 # Шаг 1: Извлечь "сырой" артикул
@@ -97,7 +97,7 @@ class NerArticleExtractor():
                     new_position['код'] = None
                     self.logger.info(f"Позиция {i}: Артикул в тексте не найден.")
             else:
-                self.logger.warning(f"Позиция {i}: не найдено поле для поиска 'Номенклатура' (или 'Наименование', или 'Название').")
+                self.logger.warning(f"Позиция {i}: не найдено поле для поиска 'Номенклатура' (или 'Наименование', или 'Название', или 'наименование товара').")
             
             enriched_positions.append(new_position)
             

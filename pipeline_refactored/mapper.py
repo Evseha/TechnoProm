@@ -1,5 +1,6 @@
 # mapper.py ## Главный оркестратор процессом разбора заявки клиента и поиска соответствующих позиций в БД заказчика
 
+from pathlib import Path
 import asyncio
 import pandas as pd
 import json
@@ -67,8 +68,8 @@ class Mapper:
         final_results, unprocessed_for_llm = self.initial_handler.check_similarity(enriched_positions)
         
         # 3. "Основательный" LLM-поиск (Степановский Д.)
-        llm_results = await self._run_llm_tasks(unprocessed_for_llm)
-        ###llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
+        ###llm_results = await self._run_llm_tasks(unprocessed_for_llm)
+        llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
 
         # 4. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
         processed_results = self.data_aggregator.aggregate_and_normalize(final_results, llm_results)

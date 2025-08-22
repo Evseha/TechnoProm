@@ -20,6 +20,7 @@ class FinalModel:
     def __init__(self, config: AppConfig, logger: AppLogger, db: dict):
         self.config = config
         self.logger = logger
+        self.db = db
 
         # Получаем готовый текст инструкции из db
         #self.instructions_text = db['instruction_3'] ## ИЗМЕНЕНО
@@ -34,7 +35,7 @@ class FinalModel:
         # Инициализация GeminiSimpleTextProcessor
         self.gemini_processor = GeminiSimpleTextProcessor(
             api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-            instructions_file=self.instructions_file,
+            instructions_file=self.db['instruction_3'],
             model_name=self.config.GEMINI_MODEL_NAME,
             generation_config=self.config.GEMINI_GENERATION_CONFIG,
             rate_limit_calls=self.config.GEMINI_RATE_LIMIT_CALLS, ## ИЗМЕНЕНО
@@ -162,7 +163,8 @@ class FinalModel:
                     ### self.logger.warning("Обнаружена сетевая ошибка. Переинициализируем процессор Gemini для следующей попытки.")
                     self.gemini_processor = GeminiSimpleTextProcessor(
                         api_key_env_var=self.config.GEMINI_API_KEY_ENV_VAR,
-                        instructions_file=self.instructions_file,
+                        #instructions_file=self.instructions_file,
+                        instructions_file=self.db['instruction_3'],
                         model_name=self.config.GEMINI_MODEL_NAME,
                         generation_config=self.config.GEMINI_GENERATION_CONFIG
                     )

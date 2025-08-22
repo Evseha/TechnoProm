@@ -3,9 +3,10 @@
 import json
 import pandas as pd
 import spacy
+from pathlib import Path
 
-from src.config_ import AppConfig
-from src.app_logger_ import AppLogger
+from .config_ import AppConfig
+from .app_logger_ import AppLogger
 
 class DatabaseLoader:
     """
@@ -61,7 +62,7 @@ class DatabaseLoader:
         return db
 
     ##################################################################################################
-    def _load_json_file(self, filepath: str) -> list:
+    def _load_json_file(self, filepath: Path) -> list:
         """Вспомогательный метод для безопасного чтения JSON-файла."""
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
@@ -133,7 +134,7 @@ class DatabaseLoader:
             return pd.DataFrame()
         
     ##################################################################################################
-    def _load_text_file(self, filepath: str) -> str:
+    def _load_text_file(self, filepath: Path) -> str:
         """Вспомогательный метод для безопасного чтения простого текстового файла."""
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
