@@ -1,2 +1,17 @@
-Folder with model and both files (Train and Pipeline) should be on one level
-Check path of MODEL_PATH = "./my_ner_project_Article/output/model-best" 
+Data for Train - file "ostec_competitor_combined.xlsx"
+- all "article" Ostec and competitors, shuffled and divided to 80:20 (test)
+- 80 go to marked and after divided to train and val
+
+Model learning on train and moved to audit on val -> === Метрики NER ===
+Precision: 0.9887
+Recall:    0.9665
+F1-score:  0.9775
+
+After model get audit on test (not marked data) -> === Результаты ===
+Всего примеров: 10897
+✅ Примеров с найденными артикулами: 10499
+❌ Примеров без артикула: 398
+
+Best model can find in folder "my_ner_project_Article"
+- Folder with model and both files (Train and Pipeline) should be on one level
+- Check path of MODEL_PATH = "./my_ner_project_Article/output/model-best" 
