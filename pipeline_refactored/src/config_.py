@@ -56,6 +56,7 @@ class AppConfig:
     # Параметры лимитирования запросов к Gemini API
     GEMINI_RATE_LIMIT_CALLS = 10 ## ДОБАВЛЕНО (10 запросов)
     GEMINI_RATE_LIMIT_PERIOD_SECONDS = 60 ## ДОБАВЛЕНО (в течение 60 секунд = 1 минуты)
+    GEMINI_SEMAPHORE_LIMIT = 4 ## ДОБАВЛЕНО (количество одновременно обрабатываемых потоков в асинхронном режиме)
 
     # Параметры NER (extract_articles_json.py)
     NER_INPUT_FOLDER = './input_json'               # Папка с входными JSON

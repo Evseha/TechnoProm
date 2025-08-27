@@ -37,7 +37,8 @@ class GeminiSimpleTextProcessor:
             GeminiSimpleTextProcessor._limiter = AsyncLimiter(rate_limit_calls, rate_limit_period) ## ДОБАВЛЕНО
 
         self._configure_api()
-
+        print(f"[DEBUG] Инициализация процессора для '{os.path.basename(self.instructions)}'. ID лимитера: {id(GeminiSimpleTextProcessor._limiter)}")
+        
     def _configure_api(self):
         """
         Настраивает API-ключ Gemini и инициализирует модель.

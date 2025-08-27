@@ -49,6 +49,8 @@ class Mapper:
         self.db_handler = DatabaseHandler(config=self.config, logger=self.logger)
         self.result_formatter = ResultFormatter(config=self.config, logger=self.logger, db_handler=self.db_handler)
 
+        self.llm_semaphore = asyncio.Semaphore(self.config.GEMINI_SEMAPHORE_LIMIT) ##ДОБАВЛЕНО
+
     async def process_request(self, dirty_positions: list[dict]) -> tuple[str, list]:
         """
         Полный цикл обработки одного файла заявки клиента.
@@ -68,8 +70,8 @@ class Mapper:
         final_results, unprocessed_for_llm = self.initial_handler.check_similarity(enriched_positions)
         
         # 3. "Основательный" LLM-поиск (Степановский Д.)
-        ###llm_results = await self._run_llm_tasks(unprocessed_for_llm)
-        llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
+        llm_results = await self._run_llm_tasks(unprocessed_for_llm)
+        ###llm_results = await self._run_llm_tasks_sequentially(unprocessed_for_llm)
 
         # 4. Объединение и нормализация результатов "быстрого" и "медленного" поиска.
         processed_results = self.data_aggregator.aggregate_and_normalize(final_results, llm_results)
@@ -87,14 +89,29 @@ class Mapper:
         """
         Принимает список необработанных позиций, запускает LLM-пайплайн
         параллельно для непустых элементов и возвращает полный список результатов.
+
+        Ограничивает количество одновременно выполняющихся пайплайнов с помощью семафора.
         """
+
+        async def limited_pipeline_task(position: dict | None):
+            # Эта внутренняя функция-обертка будет ждать семафор
+            # перед запуском основного, ресурсоемкого пайплайна.
+            async with self.llm_semaphore:
+                if position is not None:
+                    position_as_string = json.dumps(position, ensure_ascii=False)
+                    # Выполняем основную долгую задачу, уже находясь "под защитой" семафора
+                    return await self.orchestrator_3in1.find_product(position_as_string)
+                return None
+            
         tasks = []
         for position in positions_to_process:
             if position is not None:                        # Создаем реальную задачу
-                # Преобразуем словарь в строку формата JSON для передачи в LLM-пайплайн
-                position_as_string = json.dumps(position, ensure_ascii=False)
+                ### # Преобразуем словарь в строку формата JSON для передачи в LLM-пайплайн
+                ### position_as_string = json.dumps(position, ensure_ascii=False)
+                ### task = asyncio.create_task(self.orchestrator_3in1.find_product(position_as_string))
 
-                task = asyncio.create_task(self.orchestrator_3in1.find_product(position_as_string))
+                # Создаем задачу из функции-обертки, а не напрямую из пайплайна
+                task = asyncio.create_task(limited_pipeline_task(position))
             else:                # Для пустых мест создаем "пустую" корутину, которая мгновенно вернет None
                 task = asyncio.sleep(0, result=None)
             tasks.append(task)
