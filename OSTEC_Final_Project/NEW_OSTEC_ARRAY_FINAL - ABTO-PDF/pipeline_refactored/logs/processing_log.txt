@@ -1,0 +1,8 @@
+[2025-08-24 19:09:44] --- Начало новой обработки ---
+[2025-08-24 19:09:44] Лог-файл 'C:\Users\ice_r\OneDrive\Рабочий стол\NEW_OSTEC_ARRAY_FINAL\pipeline_refactored\logs\processing_log.txt' был перезаписан.
+[2025-08-24 19:09:44] NER_PATH: C:\Users\ice_r\OneDrive\Рабочий стол\NEW_OSTEC_ARRAY_FINAL\ner
+[2025-08-24 19:09:44] MAPPER_PATH: C:\Users\ice_r\OneDrive\Рабочий стол\NEW_OSTEC_ARRAY_FINAL\pipeline_refactored
+[2025-08-24 19:09:44] Начало загрузки всех статичных баз данных...
+[2025-08-24 19:09:44] Путь к БД: C:\Users\ice_r\OneDrive\Рабочий стол\NEW_OSTEC_ARRAY_FINAL\pipeline_refactored\data\output.json
+[2025-08-24 19:09:44] ОШИБКА: Файл данных не найден: C:\Users\ice_r\OneDrive\Рабочий стол\NEW_OSTEC_ARRAY_FINAL\pipeline_refactored\data\output.json. Возвращен пустой список.
+[2025-08-24 19:09:44] КРИТИЧЕСКАЯ ОШИБКА: Список данных для создания main_df пуст.
