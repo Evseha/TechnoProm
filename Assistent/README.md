@@ -11,3 +11,5 @@ system_prompt.txt - системный запрос
 _faiss_gpt.ipynb - код исходника
 
 assistent.txt - документация Assistent
+
+assistent.pptx - слайд презентации
