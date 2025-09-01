@@ -1,8 +1,5 @@
-# -*- coding: utf-8 -*-
-from __future__ import annotations
-
 """
-Консольное приложение для преобразования Excel:
+Консольное приложение для преобразования файла Excel:
 <Исходный.xlsx> -> 'Metizy_complects.xlsx'
 
 Использование:
@@ -11,24 +8,20 @@ from __future__ import annotations
 Если путь не указан — берётся: 'Metizy_complects_sourse.xlsx'
 """
 
+from __future__ import annotations
 import argparse
 import os
 import sys
 import pandas as pd
 
-
 class MetizyTransformer:
     """
-    Обёртка над исходной логикой из Google Colab.
     Реализация преобразования через метод Trasform(src_path_file_name).
-    Все функции перенесены с минимальными изменениями.
     """
 
     def Trasform(self, src_path_file_name: str) -> str:
         if not os.path.isfile(src_path_file_name):
             raise FileNotFoundError(f"Не найден файл: {src_path_file_name}")
-
-        # ===== исходные функции (перенесены как есть) =====================
 
         # функция обработки файла Metizy_complects_sourse.xlsx
         def get_comlects(path):
@@ -133,21 +126,18 @@ class MetizyTransformer:
         out_path = os.path.join(out_dir, 'Metizy_complects.xlsx')
         new_df.to_excel(out_path, index=False)
 
-        # сохраняем в JSON (как в исходнике — по желанию, оставляем закомментированным)
-        # new_df.to_json('metizy.json', orient='records', force_ascii=False, indent=2)
-
         return out_path
 
 
 def _parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Преобразовать исходный Excel в 'Metizy_complects.xlsx' рядом с исходником."
+        description="Преобразовать исходный Excel в 'Metizy_complects.xlsx'."
     )
     p.add_argument(
         "src",
         nargs="?",
         default="Metizy_complects_sourse.xlsx",
-        help="Путь к входному .xlsx (по умолчанию: МMetizy_complects_sourse.xlsx)",
+        help="Путь к исходному файлу .xlsx (по умолчанию: МMetizy_complects_sourse.xlsx)",
     )
     return p.parse_args()
 
